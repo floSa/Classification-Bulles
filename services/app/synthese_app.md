@@ -75,7 +75,7 @@ if auto_refresh:
 
 ```bash
 docker compose --profile training up -d --build
-# Ouvrir http://localhost:8501
+# Ouvrir http://localhost:8503
 ```
 
 ## Port
