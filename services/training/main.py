@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from common.config import LABEL_TO_INDEX, MongoConfig
 from common.db_connections import get_timescale_connection, get_mongo_collection
 from decoupage import split_by_recording
+from poids import attendre_poids
 from utils import BubbleDataset, get_transforms, MODELS_DIR, MODEL_FILENAME
 
 logging.basicConfig(
@@ -337,6 +338,12 @@ def main():
         while True:
             time.sleep(3600)
     
+    # Poids ImageNet vérifiés avant l'attente des données : sinon l'échec arrive 40 minutes plus tard
+    attendre_poids(
+        lambda: models.mobilenet_v2(weights=models.MobileNet_V2_Weights.IMAGENET1K_V1),
+        lambda message: update_training_progress(status="error", message=message),
+    )
+
     # 2. Vérifier si TimescaleDB contient des données brutes
     logger.info("🔍 Vérification des données brutes dans TimescaleDB...")
     has_raw_data = check_timescale_has_data()

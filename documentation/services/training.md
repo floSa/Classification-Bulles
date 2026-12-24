@@ -13,6 +13,7 @@ profil Compose `training`.
 | `main.py` | Boucle d'entraînement PyTorch (AMP, sauvegarde du meilleur modèle) |
 | `utils.py` | `BubbleDataset` (chargement des images depuis MinIO), `get_transforms()`, `MODEL_FILENAME` |
 | `decoupage.py` | `split_by_recording()` : aucun enregistrement des deux côtés |
+| `poids.py` | `attendre_poids()` : téléchargement des poids, avec délai et nouvel essai |
 | `Dockerfile` | `pytorch/pytorch:2.1.0-cuda12.1-cudnn8-runtime` |
 | `requirements.txt` | `torch==2.1.0`, `torchvision==0.16.0`, `psycopg2-binary`, `pymongo`, `minio`, `Pillow`, `numpy`, `python-dotenv` |
 
@@ -50,6 +51,10 @@ de l'acquisition puis assez de spectrogrammes (95 % du nombre de chunks de l'his
 500 au minimum), entraîne, et se met en veille. L'extraction ne lit que le flux temps réel, pas
 l'historique : comptez environ 40 minutes du premier lancement au modèle prêt
 (mesuré : 4 d'historique, 34 d'attente à 1,7 bulle par seconde, 1 d'entraînement sur RTX 4060 Ti).
+
+Le premier lancement télécharge les poids ImageNet de MobileNetV2 (14 Mo), avant d'attendre les
+données. Sans Internet, le service l'écrit dans les logs et sur le tableau de bord, puis réessaie
+toutes les minutes. Un réseau muet pendant 30 s compte comme une panne.
 
 ## Lancement
 

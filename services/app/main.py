@@ -177,6 +177,8 @@ def render_training_mode():
         elif status == "waiting_data":
             msg = train_prog.get("message", "Attente de données...")
             st.warning(f"⏳ {msg}")
+        elif status == "error":
+            st.error(train_prog.get("message", "Entraînement impossible."))
         elif status == "starting":
             st.info("🚀 Initialisation de l'entraînement...")
         else:
