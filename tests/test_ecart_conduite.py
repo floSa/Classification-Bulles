@@ -35,3 +35,8 @@ def test_la_reference_n_est_pas_un_exemple():
 def test_refuse_avec_trop_peu_de_conduites_ou_sans_reference():
     assert apprendre_ecarts(conduites(4), 0.2) is None
     assert apprendre_ecarts([d for d in conduites(30) if not d["reference"]], 0.2) is None
+
+
+def test_une_conduite_incomplete_sert_quand_meme():
+    docs = [d for d in conduites(30) if not (d["conduite"] < 10 and d["label"] == 60)]
+    assert apprendre_ecarts(docs, 0.2)["conduites"] == 30

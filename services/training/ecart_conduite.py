@@ -1,11 +1,13 @@
 # Apprentissage du modèle d'écart à la conduite propre, sans dépendance à PyTorch
 import random
+from collections import Counter
 
 import numpy as np
 
+from common.config import CLOGGING_LEVELS
 from common.reference import ModeleEcart, ecart
 
-# En dessous, une validation sur des conduites entières n'a plus de sens
+# Conduites à avoir entendues à chaque niveau ; en dessous, moyennes et marge n'ont pas de sens
 MIN_CONDUITES = 5
 
 
@@ -32,18 +34,17 @@ def apprendre_ecarts(bulles: list, val_split: float, seed: int = 0) -> dict | No
     Le modèle rendu apprend ensuite sur toutes.
     """
     par_conduite = ecarts_par_conduite(bulles)
-    # Une conduite écoutée à tous les niveaux compte ; une conduite entamée attend la suite
-    completes = {c: p for c, p in par_conduite.items() if len({n for _, n in p}) == 5}
-    if len(completes) < MIN_CONDUITES:
+    vus = Counter(n for paires in par_conduite.values() for n in {n for _, n in paires})
+    if min(vus[n] for n in CLOGGING_LEVELS) < MIN_CONDUITES:
         return None
-    conduites = sorted(completes)
+    conduites = sorted(par_conduite)
     random.Random(seed).shuffle(conduites)
-    n_val = min(max(1, round(len(conduites) * val_split)), len(conduites) - 2)
+    n_val = max(1, round(len(conduites) * val_split))
 
     def modele(choisies):
-        return ModeleEcart.apprendre(*zip(*(p for c in choisies for p in completes[c])))
+        return ModeleEcart.apprendre(*zip(*(p for c in choisies for p in par_conduite[c])))
 
-    x, y = zip(*(p for c in conduites[:n_val] for p in completes[c]))
+    x, y = zip(*(p for c in conduites[:n_val] for p in par_conduite[c]))
     marge = float(np.abs(modele(conduites[n_val:]).taux(x) - np.array(y)).mean())
     final = modele(conduites)
     return {"moyennes": final.moyennes, "ecarts_types": final.ecarts_types,
