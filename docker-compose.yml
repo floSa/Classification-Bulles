@@ -5,6 +5,7 @@ services:
   timescale_db:
     image: timescale/timescaledb:latest-pg14
     container_name: bubble_timescale
+    restart: always
     environment:
       - POSTGRES_USER=${TIMESCALE_USER}
       - POSTGRES_PASSWORD=${TIMESCALE_PASSWORD}
@@ -25,6 +26,7 @@ services:
   mongo_db:
     image: mongo:8   # pas "latest" : une nouvelle version majeure peut refuser de lire le volume existant
     container_name: bubble_mongo
+    restart: always
     environment:
       - MONGO_INITDB_ROOT_USERNAME=${MONGO_ROOT_USER}
       - MONGO_INITDB_ROOT_PASSWORD=${MONGO_ROOT_PASSWORD}
@@ -38,6 +40,7 @@ services:
   minio-db:
     image: pgsty/silo:RELEASE.2026-08-06T00-00-00Z@sha256:29a498b24669cae1fed11c1a2fb2b3d73c68829a0a9c0b14e71b386671d38fac   # MinIO n'est plus publié ; Silo reprend ses données telles quelles
     container_name: bubble_minio
+    restart: always
     command: server /data --console-address ":9001"
     environment:
       - MINIO_ROOT_USER=${MINIO_ROOT_USER}
@@ -215,6 +218,7 @@ services:
       context: .
       dockerfile: services/app/Dockerfile
     container_name: bubble_dashboard
+    restart: always
     ports:
       - "8501:8501"
     environment:
