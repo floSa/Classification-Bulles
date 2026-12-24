@@ -41,6 +41,9 @@ tranches de 7 jours, donc garde jusqu'à 8 jours de données. Pour la corriger, 
 SELECT set_chunk_time_interval('audio_data', INTERVAL '1 hour');
 ```
 
+Seule `audio_data` est purgée : la table `recordings`, MongoDB et MinIO grossissent tant que les
+volumes existent.
+
 ---
 
 ## 2. MongoDB (Document / Métadonnées)
@@ -64,21 +67,33 @@ SELECT set_chunk_time_interval('audio_data', INTERVAL '1 hour');
 ```json
 {
     "_id": ObjectId("..."),
-    "timestamp": ISODate("2026-01-21T12:00:00Z"),
+    "timestamp": ISODate("2026-12-24T12:00:00Z"),
     "label": 40,
+    "recording": 1798113600,
+    "simulateur": "physique",
+    "conduite": 1798113540,
+    "reference": false,
     "amplitude_max": 0.65,
     "duration_sec": 0.2,
     "sample_rate": 4009,
     "raw_audio": [...],
     "processed": true,
     "s3_bucket": "spectrograms",
-    "s3_key": "2026/01/21/bubble_xxx.png",
-    "s3_url": "http://minio_db:9000/spectrograms/...",
+    "s3_key": "2026/12/24/bubble_xxx.png",
+    "s3_url": "http://minio-db:9000/spectrograms/...",
+    "processed_at": ISODate("..."),
+    "spectro_stats": { "min_db": -98.2, "max_db": -21.5 },
+    "fft_data": { "frequencies": [...], "magnitudes": [...], "max_freq": 2000 },
+    "frequence": 1042.5,
     "prediction": {
         "class": 2,
         "label": 40,
         "confidence": 0.92,
-        "predicted_at": ISODate("...")
+        "predicted_at": ISODate("..."),
+        "model": "3f9a1c0b7d2e",
+        "rate": 38.4,
+        "recording_rate": 41.0,
+        "recording_bubbles": 12
     }
 }
 ```
@@ -139,18 +154,20 @@ graph LR
         APP[Dashboard<br/>Port 8501]
     end
     
-    ACQ -->|"audio float16"| TS
+    ACQ -->|"audio float32"| TS
     TS -->|"lecture batch"| EXT
     EXT -->|"snippets + labels"| MG
     MG -->|"read unprocessed"| TRF
     TRF -->|"PNG 224×224"| MO
     TRF -->|"update status"| MG
+    MG -->|"labels"| TRN
     MO -->|"read images"| TRN
     MO -->|"read images"| INF
     TRN -->|"save model"| MODELS[/models/]
     MODELS -->|"load model"| INF
     INF -->|"write predictions"| MG
     MG -->|"events + preds"| APP
+    APP -->|"demande une prédiction"| INF
     MO -->|"spectrograms"| APP
 ```
 
@@ -164,8 +181,9 @@ Persistance des données entre redémarrages :
 |--------|---------|----------------|
 | `timescale_data` | timescale_db | `/var/lib/postgresql/data` |
 | `mongo_data` | mongo_db | `/data/db` |
-| `minio_data` | minio_db | `/data` |
-| `./models` | training, inference | `/app/models` |
+| `minio_data` | minio-db | `/data` |
+| `torch_cache` | training | `/cache/torch` |
+| `./models` | acquisition, training, inference, app | `/app/models` |
 
 ---
 
