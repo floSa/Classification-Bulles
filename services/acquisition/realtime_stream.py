@@ -18,7 +18,7 @@ from common.config import (
     RECORDING_DURATION,
 )
 from common.db_connections import ensure_recording_schema, get_timescale_connection
-from common.signal_processing import declarer_enregistrement, enregistrement, insert_batch, lignes_audio
+from common.signal_processing import declarer_enregistrement, enregistrement, insert_batch, lignes_audio, programme
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger("RealTime_Stream")
@@ -50,17 +50,18 @@ def run():
     conn = get_timescale_connection()
     ensure_recording_schema(conn)
 
-    level_idx = 0
+    ecoutes, conduite = programme(), None
 
     try:
         while True:
-            level = CLOGGING_LEVELS[level_idx]
-            level_idx = (level_idx + 1) % len(CLOGGING_LEVELS)
-            logger.info(f"🔄 Nouvel enregistrement : {level}%")
-
+            nouvelle, reference, level, inst = next(ecoutes)
             debut = datetime.now(timezone.utc)
-            declarer_enregistrement(conn, debut)
-            lignes = lignes_audio(enregistrement(level, RECORDING_DURATION), debut, _noisy_label(level))
+            if nouvelle:
+                conduite = int(debut.timestamp())
+            logger.info(f"🔄 Conduite {conduite} : " + ("référence propre" if reference else f"{level}%"))
+
+            declarer_enregistrement(conn, debut, conduite, reference)
+            lignes = lignes_audio(enregistrement(level, RECORDING_DURATION, inst=inst), debut, _noisy_label(level))
 
             # Écrit seconde par seconde, comme un vrai capteur
             fin_bloc, bloc = debut + timedelta(seconds=CHUNK_DURATION), []

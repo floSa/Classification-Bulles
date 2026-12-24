@@ -23,7 +23,7 @@ from common.config import (
     RECORDING_DURATION,
 )
 from common.db_connections import ensure_recording_schema, get_timescale_connection
-from common.signal_processing import declarer_enregistrement, enregistrement, insert_batch, lignes_audio
+from common.signal_processing import declarer_enregistrement, enregistrement, insert_batch, lignes_audio, programme
 
 
 def _noisy_label(true_level: int) -> int:
@@ -158,7 +158,7 @@ def run(reprise: bool = False):
             logger.info(f"↩️ Reprise de l'historique après {derniere}")
     total_iterations = max(0, int((maintenant - virtual_clock).total_seconds() / CHUNK_DURATION))
     
-    level_idx = 0
+    ecoutes, conduite = programme(), None
     buffer = []
     BATCH = 50000 
     
@@ -169,12 +169,13 @@ def run(reprise: bool = False):
     
     try:
         while current_iter < total_iterations:
-            # Un enregistrement entier par niveau, à tour de rôle ; le dernier peut être plus court
-            level = CLOGGING_LEVELS[level_idx]
-            level_idx = (level_idx + 1) % len(CLOGGING_LEVELS)
+            # Un enregistrement entier par écoute ; le dernier peut être plus court
+            nouvelle, reference, level, inst = next(ecoutes)
+            if nouvelle:
+                conduite = int(virtual_clock.timestamp())
             blocs = min(round(RECORDING_DURATION / CHUNK_DURATION), total_iterations - current_iter)
-            signal = enregistrement(level, blocs * CHUNK_DURATION)
-            declarer_enregistrement(conn, virtual_clock)
+            signal = enregistrement(level, blocs * CHUNK_DURATION, inst=inst)
+            declarer_enregistrement(conn, virtual_clock, conduite, reference)
             buffer += lignes_audio(signal, virtual_clock, _noisy_label(level))
             
             if len(buffer) >= BATCH:

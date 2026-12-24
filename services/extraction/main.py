@@ -47,6 +47,7 @@ def init_mongo_indexes(db):
     """Crée les index pour accélérer les recherches futures."""
     db[MongoConfig.COLLECTION_BUBBLES].create_index([("processed", ASCENDING)])
     db[MongoConfig.COLLECTION_BUBBLES].create_index([("timestamp", ASCENDING)])
+    db[MongoConfig.COLLECTION_BUBBLES].create_index([("conduite", ASCENDING)])
 
 
 def get_last_checkpoint(db, pg_conn):
@@ -78,12 +79,12 @@ def fetch_audio_segment(conn, start_time, duration_with_margin):
     """
     Récupère le signal audio brut depuis TimescaleDB.
     Retourne : (timestamps, amplitudes, labels, enregistrements) ou quatre None si vide.
-    Un enregistrement est le couple (numéro, simulateur) ; (None, "ancien") pour l'audio d'avant.
+    Un enregistrement est (numéro, simulateur, conduite, référence ?) ; l'audio d'avant n'a que "ancien".
     """
     end_time = start_time + timedelta(seconds=duration_with_margin)
     
     query = """
-        SELECT time, amplitude, label, recording, simulateur
+        SELECT time, amplitude, label, recording, simulateur, conduite, reference
         FROM audio_data LEFT JOIN recordings USING (recording)
         WHERE time >= %s AND time < %s
         ORDER BY time ASC;
@@ -100,7 +101,7 @@ def fetch_audio_segment(conn, start_time, duration_with_margin):
     times = np.array([r[0] for r in rows])
     amps = np.array([r[1] for r in rows], dtype=np.float32)
     labels = np.array([r[2] for r in rows], dtype=np.int16)
-    recordings = [(r[3], r[4] or "ancien") for r in rows]
+    recordings = [(r[3], r[4] or "ancien", r[5], bool(r[6])) for r in rows]
     
     return times, amps, labels, recordings
 
@@ -157,8 +158,7 @@ def process_and_extract(times, amps, labels, recordings):
         doc = {
             "timestamp": bubble_time,
             "label": int(bubble_label),
-            "recording": recordings[p_idx][0],
-            "simulateur": recordings[p_idx][1],
+            **dict(zip(("recording", "simulateur", "conduite", "reference"), recordings[p_idx])),
             "amplitude_max": float(peak_height_val),
             "duration_sec": BUBBLE_LENGTH,
             "sample_rate": int(EFFECTIVE_FS),

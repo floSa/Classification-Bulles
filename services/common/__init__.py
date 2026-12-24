@@ -37,5 +37,6 @@ from .signal_processing import (
     enregistrement,
     generate_signal,
     lignes_audio,
+    programme,
     insert_batch,
 )

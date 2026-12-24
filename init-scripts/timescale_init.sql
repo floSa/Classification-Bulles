@@ -10,10 +10,12 @@ CREATE TABLE audio_data (
     recording   BIGINT            -- enregistrement d'origine (une installation, un bouchage)
 );
 
--- Simulateur qui a produit chaque enregistrement
+-- Origine de chaque enregistrement
 CREATE TABLE recordings (
     recording   BIGINT PRIMARY KEY,
-    simulateur  TEXT   NOT NULL
+    simulateur  TEXT    NOT NULL,
+    conduite    BIGINT,                          -- vide avec l'ancien simulateur
+    reference   BOOLEAN NOT NULL DEFAULT FALSE   -- conduite écoutée propre
 );
 
 -- Turn it into a hypertable

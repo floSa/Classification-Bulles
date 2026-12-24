@@ -26,10 +26,11 @@ from .config import (
     AMPLITUDE_SCALE,
     BUBBLE_PARAMS,
     CHUNK_DURATION,
+    CLOGGING_LEVELS,
     DECIMATE_FACTOR,
     SIMULATEUR,
 )
-from .simulation_physique import generer
+from .simulation_physique import generer, nouvelles_conditions, tirer_installation
 
 logging.basicConfig(
     level=logging.INFO,
@@ -68,7 +69,28 @@ def _colored_noise(n: int, beta: float, rng: np.random.Generator) -> np.ndarray:
 # GÉNÉRATION DE SIGNAL
 # =============================================================================
 
-def enregistrement(clogging_level: int, secondes: int, rng: np.random.Generator | None = None) -> np.ndarray:
+def programme(rng: np.random.Generator | None = None):
+    """
+    Suite sans fin des écoutes : (nouvelle conduite, référence, niveau, installation).
+
+    Chaque conduite est d'abord écoutée propre, c'est sa référence, puis à chaque niveau dans le
+    désordre, un autre jour : eau, température, débit, gain et bruit ont changé.
+    L'ancien simulateur ne connaît pas les conduites : il n'a ni référence, ni installation.
+    """
+    rng = rng or np.random.default_rng()
+    while True:
+        if SIMULATEUR == "ancien":
+            for niveau in CLOGGING_LEVELS:
+                yield False, False, niveau, None
+            continue
+        inst = tirer_installation(rng)
+        yield True, True, 0, inst
+        for niveau in rng.permutation(CLOGGING_LEVELS):
+            yield False, False, int(niveau), nouvelles_conditions(inst, rng)
+
+
+def enregistrement(clogging_level: int, secondes: int, rng: np.random.Generator | None = None,
+                   inst=None) -> np.ndarray:
     """Un enregistrement entier, déjà décimé, par le simulateur choisi dans SIMULATEUR."""
     rng = rng or np.random.default_rng()
     if SIMULATEUR == "ancien":
@@ -76,7 +98,7 @@ def enregistrement(clogging_level: int, secondes: int, rng: np.random.Generator 
         signal = np.concatenate([
             generate_signal(clogging_level, CHUNK_DURATION, rng)[1] for _ in range(blocs)])
     else:
-        signal = generer(clogging_level, secondes, SAMPLE_RATE, rng)
+        signal = generer(clogging_level, secondes, SAMPLE_RATE, rng, inst)
     return signal[::DECIMATE_FACTOR].astype(np.float32)
 
 
@@ -181,11 +203,12 @@ def generate_signal(clogging_level: int, duration: float,
 # FONCTIONS DE BASE DE DONNÉES
 # =============================================================================
 
-def declarer_enregistrement(conn, debut: datetime):
-    """Note quel simulateur a produit l'enregistrement, avant d'en écrire l'audio."""
+def declarer_enregistrement(conn, debut: datetime, conduite: int | None = None, reference: bool = False):
+    """Note d'où vient l'enregistrement, avant d'en écrire l'audio."""
     with conn.cursor() as cur:
-        cur.execute("INSERT INTO recordings VALUES (%s, %s) ON CONFLICT DO NOTHING;",
-                    (int(debut.timestamp()), SIMULATEUR))
+        cur.execute("INSERT INTO recordings (recording, simulateur, conduite, reference) "
+                    "VALUES (%s, %s, %s, %s) ON CONFLICT DO NOTHING;",
+                    (int(debut.timestamp()), SIMULATEUR, conduite, reference))
     conn.commit()
 
 

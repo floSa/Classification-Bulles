@@ -53,6 +53,8 @@ def ensure_recording_schema(conn):
         cur.execute("ALTER TABLE audio_data ADD COLUMN IF NOT EXISTS recording BIGINT;")
         cur.execute("CREATE TABLE IF NOT EXISTS recordings "
                     "(recording BIGINT PRIMARY KEY, simulateur TEXT NOT NULL);")
+        cur.execute("ALTER TABLE recordings ADD COLUMN IF NOT EXISTS conduite BIGINT, "
+                    "ADD COLUMN IF NOT EXISTS reference BOOLEAN NOT NULL DEFAULT FALSE;")
     conn.commit()
 
 # =============================================================================

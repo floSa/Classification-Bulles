@@ -7,7 +7,7 @@ découlent. Tout le reste est tiré par `tirer_installation`, qui ne reçoit pas
 il ne peut donc pas le trahir. Sources et hypothèses : documentation/simulation.md.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -63,6 +63,16 @@ def tirer_installation(rng: np.random.Generator) -> Installation:
             for _ in range(rng.integers(0, 5))
         ),
     )
+
+
+# Ce qui change d'un jour à l'autre dans la même conduite : eau, température, débit, capteur
+CONDITIONS = ("tension", "cadence_ref", "gain", "bruit", "pente_bruit")
+
+
+def nouvelles_conditions(inst: Installation, rng: np.random.Generator) -> Installation:
+    """La même conduite, écoutée un autre jour."""
+    autre = tirer_installation(rng)
+    return replace(inst, **{c: getattr(autre, c) for c in CONDITIONS})
 
 
 def volume_tate(diametre: float, tension: float) -> float:
