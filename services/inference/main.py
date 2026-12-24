@@ -26,8 +26,9 @@ from pydantic import BaseModel
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from common.config import MinIOConfig, INDEX_TO_LABEL, MODEL_FILENAME, SIMULATEUR
+from common.config import MinIOConfig, INDEX_TO_LABEL, MODEL_FILENAME, REFERENCE_FILENAME, SIMULATEUR
 from common.db_connections import get_mongo_collection, get_minio_client
+from conduite import charger_references, estimer
 from utils import load_model, preprocess_image, MODELS_DIR
 
 logging.basicConfig(
@@ -70,6 +71,11 @@ class PredictionResponse(BaseModel):
     rate: float | None = None              # taux moyen selon les probabilités (%)
     recording_rate: float | None = None    # même taux, moyenné sur les bulles de l'enregistrement
     recording_bubbles: int = 0             # nombre de bulles dans cette moyenne
+    pipe: int | None = None                # conduite écoutée
+    pipe_rate: float | None = None         # meilleure estimation pour l'enregistrement (%)
+    margin: float | None = None            # son erreur moyenne, en points, sur des conduites jamais apprises
+    method: str | None = None              # "ecart" (à la conduite propre), "sans_reference" ou "reference"
+    note: str | None = None                # la même chose en clair
 
 
 # =============================================================================
@@ -202,13 +208,15 @@ async def predict_single(bubble_id: str):
         # Cache : si la bulle a déjà été prédite par ce modèle, ne pas recalculer
         cached = doc.get("prediction")
         if cached and cached.get("model") == version and "class" in cached and "confidence" in cached:
+            taux = {k: cached[k] for k in ("rate", "recording_rate", "recording_bubbles") if k in cached}
             return PredictionResponse(
                 bubble_id=bubble_id,
                 predicted_class=cached["class"],
                 predicted_label=f"{INDEX_TO_LABEL[cached['class']]}%",
                 confidence=float(cached["confidence"]),
                 timestamp=(cached.get("predicted_at") or datetime.now(timezone.utc)).isoformat(),
-                **{k: cached[k] for k in ("rate", "recording_rate", "recording_bubbles") if k in cached},
+                **taux,
+                **pipe_estimate(doc, taux.get("recording_rate")),
             )
 
         s3_key = doc.get("s3_key")
@@ -242,6 +250,7 @@ async def predict_single(bubble_id: str):
             confidence=float(confidence),
             timestamp=now.isoformat(),
             **taux,
+            **pipe_estimate(doc, taux.get("recording_rate", rate)),
         )
 
     except HTTPException:
@@ -265,6 +274,17 @@ def recording_estimate(recording, rate: float, version: str) -> dict:
     ]), {"somme": 0.0, "n": 0})
     n = autres["n"] + 1
     return {"recording_rate": (autres["somme"] + rate) / n, "recording_bubbles": n}
+
+
+def pipe_estimate(doc: dict, taux_image: float | None) -> dict:
+    """Refait à chaque appel : la conduite reçoit de nouvelles bulles, parfois une nouvelle référence."""
+    bulles = []
+    if doc.get("conduite") is not None:
+        bulles = list(mongo_col.find(
+            {"conduite": doc["conduite"], "frequence": {"$exists": True},
+             "$or": [{"reference": True}, {"recording": doc["recording"]}]},
+            {"_id": 0, "recording": 1, "reference": 1, "frequence": 1}))
+    return estimer(doc, bulles, charger_references(os.path.join(MODELS_DIR, REFERENCE_FILENAME)), taux_image)
 
 
 def predict_from_s3(s3_key: str, modele) -> tuple[int, float, float]:
