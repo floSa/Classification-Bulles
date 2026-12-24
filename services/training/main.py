@@ -4,6 +4,7 @@ Service d'entraînement du classificateur de bulles.
 Utilise MobileNetV2 avec Transfer Learning.
 """
 
+import copy
 import os
 import time
 import json
@@ -12,7 +13,7 @@ import sys
 import torch
 import torch.nn as nn
 import torch.optim as optim
-from torch.utils.data import DataLoader, random_split
+from torch.utils.data import DataLoader, Subset, random_split
 from torchvision import models
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -57,11 +58,11 @@ def check_timescale_has_data() -> bool:
     try:
         conn = get_timescale_connection(max_retries=3, retry_delay=2.0)
         cursor = conn.cursor()
-        cursor.execute("SELECT COUNT(*) FROM audio_data LIMIT 1;")
-        count = cursor.fetchone()[0]
+        cursor.execute("SELECT EXISTS (SELECT 1 FROM audio_data);")
+        exists = cursor.fetchone()[0]
         cursor.close()
         conn.close()
-        return count > 0
+        return exists
     except Exception as e:
         logger.warning(f"⚠️ Erreur vérification TimescaleDB: {e}")
         return False
@@ -180,7 +181,11 @@ def train_model():
     train_size = dataset_size - val_size
     train_data, val_data = random_split(full_dataset, [train_size, val_size])
     
-    # Création de datasets séparés pour train et val avec les bonnes transforms
+    # Validation : mêmes échantillons, mais sans l'augmentation (RandomErasing)
+    val_dataset = copy.copy(full_dataset)
+    val_dataset.transform = get_transforms(train=False)
+    val_data = Subset(val_dataset, val_data.indices)
+
     train_loader = DataLoader(
         train_data, 
         batch_size=BATCH_SIZE, 
@@ -211,9 +216,9 @@ def train_model():
     criterion = nn.CrossEntropyLoss()
     optimizer = optim.Adam(model.parameters(), lr=LEARNING_RATE)
     
-    # Mixed Precision Training (API PyTorch 2.x non-deprecated)
+    # Mixed Precision Training (torch.amp.GradScaler n'existe qu'à partir de PyTorch 2.3)
     use_amp = torch.cuda.is_available()
-    scaler = torch.amp.GradScaler("cuda") if use_amp else None
+    scaler = torch.cuda.amp.GradScaler() if use_amp else None
 
     # 3. Boucle d'entraînement
     best_acc = 0.0
@@ -346,7 +351,7 @@ def main():
     if success:
         logger.info("✅ Entraînement terminé avec succès. Passage en veille.")
     else:
-        logger.warning("⚠️ Entraînement échoué. Retry dans 5 min...")
+        logger.warning("⚠️ Entraînement échoué. Relancer le service pour réessayer.")
     
     # Mode veille
     while True:
