@@ -2,7 +2,8 @@
 """
 Génération et insertion des signaux audio simulés représentant les bulles.
 
-Modèle physique :
+Deux simulateurs, au choix par la variable SIMULATEUR : le modèle physique
+(simulation_physique.py) et l'ancien, `generate_signal`, décrit ici :
 - Bruit de fond rose (1/f) pour simuler la turbulence d'écoulement.
 - Bursts de bulles paramétrés par classe via des DISTRIBUTIONS stochastiques
   (et non des constantes) : fréquence, intervalle, décroissance et amplitude
@@ -15,6 +16,8 @@ Modèle physique :
 """
 
 import logging
+from datetime import datetime, timezone
+
 import numpy as np
 from psycopg2.extras import execute_values
 
@@ -22,7 +25,11 @@ from .config import (
     SAMPLE_RATE,
     AMPLITUDE_SCALE,
     BUBBLE_PARAMS,
+    CHUNK_DURATION,
+    DECIMATE_FACTOR,
+    SIMULATEUR,
 )
+from .simulation_physique import generer
 
 logging.basicConfig(
     level=logging.INFO,
@@ -61,9 +68,22 @@ def _colored_noise(n: int, beta: float, rng: np.random.Generator) -> np.ndarray:
 # GÉNÉRATION DE SIGNAL
 # =============================================================================
 
-def generate_signal(clogging_level: int, duration: float) -> tuple[np.ndarray, np.ndarray]:
+def enregistrement(clogging_level: int, secondes: int, rng: np.random.Generator | None = None) -> np.ndarray:
+    """Un enregistrement entier, déjà décimé, par le simulateur choisi dans SIMULATEUR."""
+    rng = rng or np.random.default_rng()
+    if SIMULATEUR == "ancien":
+        blocs = round(secondes / CHUNK_DURATION)
+        signal = np.concatenate([
+            generate_signal(clogging_level, CHUNK_DURATION, rng)[1] for _ in range(blocs)])
+    else:
+        signal = generer(clogging_level, secondes, SAMPLE_RATE, rng)
+    return signal[::DECIMATE_FACTOR].astype(np.float32)
+
+
+def generate_signal(clogging_level: int, duration: float,
+                    rng: np.random.Generator | None = None) -> tuple[np.ndarray, np.ndarray]:
     """
-    Génère un signal audio simulant des bulles pour un niveau de bouchage donné.
+    Ancien simulateur : génère un signal audio simulant des bulles pour un niveau de bouchage donné.
 
     Args:
         clogging_level: Niveau de bouchage (0, 20, 40, 60, 80)
@@ -72,7 +92,7 @@ def generate_signal(clogging_level: int, duration: float) -> tuple[np.ndarray, n
     Returns:
         Tuple (time_axis, signal_float16) — signal borné dans [-1, 1].
     """
-    rng = np.random.default_rng()
+    rng = rng or np.random.default_rng()
 
     num_samples = int(SAMPLE_RATE * duration)
     t = np.linspace(0, duration, num_samples, endpoint=False)
@@ -161,13 +181,20 @@ def generate_signal(clogging_level: int, duration: float) -> tuple[np.ndarray, n
 # FONCTIONS DE BASE DE DONNÉES
 # =============================================================================
 
+def lignes_audio(signal: np.ndarray, debut: datetime, label: int) -> list:
+    """Lignes (time, amplitude, label, recording) ; l'instant de début identifie l'enregistrement."""
+    base, pas = debut.timestamp(), DECIMATE_FACTOR / SAMPLE_RATE
+    return [(datetime.fromtimestamp(base + i * pas, timezone.utc), v, int(label), int(base))
+            for i, v in enumerate(signal.tolist())]
+
+
 def insert_batch(conn, buffer_data: list) -> bool:
     """
     Insère un lot de données audio dans TimescaleDB.
 
     Args:
         conn: Connexion psycopg2 active
-        buffer_data: Liste de tuples (timestamp, amplitude, label)
+        buffer_data: Liste de tuples (timestamp, amplitude, label, recording)
 
     Returns:
         True si succès, False sinon
@@ -175,7 +202,7 @@ def insert_batch(conn, buffer_data: list) -> bool:
     if not buffer_data:
         return True
 
-    query = "INSERT INTO audio_data (time, amplitude, label) VALUES %s"
+    query = "INSERT INTO audio_data (time, amplitude, label, recording) VALUES %s"
 
     try:
         with conn.cursor() as cur:

@@ -19,6 +19,9 @@ SAMPLE_RATE = 44100
 # Durée d'un chunk audio en secondes
 CHUNK_DURATION = 1.0
 
+# Durée d'un enregistrement : une installation et un bouchage fixes, puis tout change (s)
+RECORDING_DURATION = 20
+
 # Facteur de décimation pour réduire le volume de données
 # 44100 / 11 ≈ 4009 Hz (suffisant pour Nyquist à 2000Hz, bulles max 1200Hz)
 DECIMATE_FACTOR = 11
@@ -30,7 +33,7 @@ AMPLITUDE_SCALE = 0.8
 IMG_SIZE = (224, 224)
 
 # =============================================================================
-# PARAMÈTRES PHYSIQUES DES BULLES (Modèle de simulation)
+# PARAMÈTRES DE L'ANCIEN SIMULATEUR (SIMULATEUR=ancien)
 # =============================================================================
 #
 # Chaque classe est une DISTRIBUTION (moyennes + écarts-types) et non un point
@@ -79,6 +82,11 @@ BUBBLE_PARAMS = {
          "noise_std": 0.075, "amp_jitter": 0.50,
          "double_prob": 0.18},
 }
+
+# "physique" (common/simulation_physique.py) ou "ancien" (BUBBLE_PARAMS ci-dessus)
+SIMULATEUR = os.getenv("SIMULATEUR", "physique")
+if SIMULATEUR not in ("physique", "ancien"):
+    raise ValueError(f"SIMULATEUR inconnu : {SIMULATEUR!r} (attendu : physique ou ancien)")
 
 # Labels disponibles (niveaux de bouchage en %)
 CLOGGING_LEVELS = [0, 20, 40, 60, 80]

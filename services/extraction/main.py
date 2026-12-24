@@ -17,7 +17,7 @@ from pymongo import ASCENDING, UpdateOne
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from common.config import SAMPLE_RATE, DECIMATE_FACTOR, MongoConfig
-from common.db_connections import get_timescale_connection, get_mongo_client
+from common.db_connections import ensure_recording_column, get_timescale_connection, get_mongo_client
 
 logging.basicConfig(
     level=logging.DEBUG, 
@@ -77,12 +77,12 @@ def update_checkpoint(db, new_timestamp):
 def fetch_audio_segment(conn, start_time, duration_with_margin):
     """
     Récupère le signal audio brut depuis TimescaleDB.
-    Retourne : (timestamps, amplitudes, labels) ou (None, None, None) si vide.
+    Retourne : (timestamps, amplitudes, labels, enregistrements) ou quatre None si vide.
     """
     end_time = start_time + timedelta(seconds=duration_with_margin)
     
     query = """
-        SELECT time, amplitude, label 
+        SELECT time, amplitude, label, recording 
         FROM audio_data 
         WHERE time >= %s AND time < %s
         ORDER BY time ASC;
@@ -93,14 +93,15 @@ def fetch_audio_segment(conn, start_time, duration_with_margin):
         rows = cur.fetchall()
         
     if not rows:
-        return None, None, None
+        return None, None, None, None
 
     # Conversion en Numpy pour traitement rapide
     times = np.array([r[0] for r in rows])
     amps = np.array([r[1] for r in rows], dtype=np.float32)
     labels = np.array([r[2] for r in rows], dtype=np.int16)
+    recordings = [r[3] for r in rows]
     
-    return times, amps, labels
+    return times, amps, labels, recordings
 
 
 def next_audio_time(conn, after):
@@ -110,7 +111,7 @@ def next_audio_time(conn, after):
         return cur.fetchone()[0]
 
 
-def process_and_extract(times, amps, labels):
+def process_and_extract(times, amps, labels, recordings):
     """
     Cœur du système : Détection de pics et découpage.
     
@@ -138,6 +139,10 @@ def process_and_extract(times, amps, labels):
         if start_idx < 0 or end_idx > len(amps):
             continue
             
+        # Une fenêtre à cheval sur deux enregistrements mélangerait deux installations
+        if recordings[start_idx] != recordings[end_idx - 1]:
+            continue
+            
         # 4. Extraction
         bubble_amp = amps[start_idx:end_idx]
         bubble_time = times[p_idx]
@@ -151,6 +156,7 @@ def process_and_extract(times, amps, labels):
         doc = {
             "timestamp": bubble_time,
             "label": int(bubble_label),
+            "recording": recordings[p_idx],
             "amplitude_max": float(peak_height_val),
             "duration_sec": BUBBLE_LENGTH,
             "sample_rate": int(EFFECTIVE_FS),
@@ -173,6 +179,7 @@ def main():
         init_mongo_indexes(db)
         
         pg_conn = get_timescale_connection()
+        ensure_recording_column(pg_conn)
         # Lecture seule : sans autocommit, la transaction reste ouverte et bloque la rétention
         pg_conn.autocommit = True
     except Exception as e:
@@ -206,14 +213,14 @@ def main():
             target_next_cursor = suite
 
             # Récupération des données (Batch + Marge)
-            times, amps, labels = fetch_audio_segment(
+            times, amps, labels, recordings = fetch_audio_segment(
                 pg_conn, 
                 current_cursor, 
                 BATCH_DURATION + MARGIN_DURATION
             )
 
             # 4. Traitement
-            bubbles = [] if times is None else process_and_extract(times, amps, labels)
+            bubbles = [] if times is None else process_and_extract(times, amps, labels, recordings)
             
             # 5. Sauvegarde Mongo
             if bubbles:
@@ -236,4 +243,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main()

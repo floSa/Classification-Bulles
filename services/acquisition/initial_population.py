@@ -19,9 +19,10 @@ from common.config import (
     SAMPLE_RATE,
     CLOGGING_LEVELS,
     LABEL_NOISE_RATE,
+    RECORDING_DURATION,
 )
-from common.db_connections import get_timescale_connection
-from common.signal_processing import generate_signal, insert_batch
+from common.db_connections import ensure_recording_column, get_timescale_connection
+from common.signal_processing import enregistrement, insert_batch, lignes_audio
 
 
 def _noisy_label(true_level: int) -> int:
@@ -133,6 +134,7 @@ def inserer(conn, buffer):
 def run(reprise: bool = False):
     """Génère la dernière heure ; avec `reprise`, seulement ce qui manque après la dernière mesure en base."""
     conn = get_timescale_connection()
+    ensure_recording_column(conn)
     
     # IMPORTANT: Réinitialiser les fichiers de progression AVANT tout
     # Cela garantit que le Dashboard affiche l'état correct (génération en cours)
@@ -163,29 +165,15 @@ def run(reprise: bool = False):
     write_progress(0, total_iterations, "generating")
     
     current_iter = 0
-    counter = 0
-    samples_per_level = 200
     
     try:
         while current_iter < total_iterations:
-            if counter >= samples_per_level:
-                level_idx = (level_idx + 1) % len(CLOGGING_LEVELS)
-                counter = 0
-            
+            # Un enregistrement entier par niveau, à tour de rôle ; le dernier peut être plus court
             level = CLOGGING_LEVELS[level_idx]
-            stored_label = _noisy_label(level)
-
-            # Génération
-            _, signal = generate_signal(level, CHUNK_DURATION)
-
-            # Préparation
-            reduced_sig = signal[::DECIMATE_FACTOR]
-            time_step = 1.0 / (SAMPLE_RATE / DECIMATE_FACTOR)
-            base_ts = virtual_clock.timestamp()
-
-            for i, val in enumerate(reduced_sig):
-                ts = datetime.fromtimestamp(base_ts + i * time_step, timezone.utc)
-                buffer.append((ts, float(val), int(stored_label)))
+            level_idx = (level_idx + 1) % len(CLOGGING_LEVELS)
+            blocs = min(round(RECORDING_DURATION / CHUNK_DURATION), total_iterations - current_iter)
+            signal = enregistrement(level, blocs * CHUNK_DURATION)
+            buffer += lignes_audio(signal, virtual_clock, _noisy_label(level))
             
             if len(buffer) >= BATCH:
                 inserer(conn, buffer)
@@ -193,9 +181,8 @@ def run(reprise: bool = False):
                 write_progress(current_iter, total_iterations, "generating")
                 logger.info(f"📊 {current_iter}/{total_iterations} chunks")
             
-            virtual_clock += timedelta(seconds=CHUNK_DURATION)
-            counter += 1
-            current_iter += 1
+            virtual_clock += timedelta(seconds=blocs * CHUNK_DURATION)
+            current_iter += blocs
             
         # Final
         if buffer: inserer(conn, buffer)

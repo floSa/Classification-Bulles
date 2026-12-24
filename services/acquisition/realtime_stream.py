@@ -7,19 +7,18 @@ import os
 import time
 import random
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from common.config import (
     CHUNK_DURATION,
-    DECIMATE_FACTOR,
-    SAMPLE_RATE,
     CLOGGING_LEVELS,
     LABEL_NOISE_RATE,
+    RECORDING_DURATION,
 )
-from common.db_connections import get_timescale_connection
-from common.signal_processing import generate_signal, insert_batch
+from common.db_connections import ensure_recording_column, get_timescale_connection
+from common.signal_processing import enregistrement, insert_batch, lignes_audio
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger("RealTime_Stream")
@@ -38,44 +37,38 @@ def _noisy_label(true_level: int) -> int:
     return random.choice(others) if others else true_level
 
 
+def ecrire(conn, bloc: list, fin_bloc: datetime):
+    """Insère un bloc puis attend l'instant où il se termine."""
+    insert_batch(conn, bloc)
+    time.sleep(max(0, (fin_bloc - datetime.now(timezone.utc)).total_seconds()))
+
+
 def run():
     logger.info("📡 Démarrage Flux Temps Réel...")
     if LABEL_NOISE_RATE > 0:
-        logger.info(f"🎲 Bruit de label actif : {LABEL_NOISE_RATE * 100:.1f}% des chunks seront mal étiquetés.")
+        logger.info(f"🎲 Bruit de label actif : {LABEL_NOISE_RATE * 100:.1f}% des enregistrements seront mal étiquetés.")
     conn = get_timescale_connection()
+    ensure_recording_column(conn)
 
     level_idx = 0
-    counter = 0
-    SAMPLES_PER_LEVEL = 20
 
     try:
         while True:
-            if counter >= SAMPLES_PER_LEVEL:
-                level_idx = (level_idx + 1) % len(CLOGGING_LEVELS)
-                counter = 0
-                logger.info(f"🔄 Changement régime : {CLOGGING_LEVELS[level_idx]}%")
-
             level = CLOGGING_LEVELS[level_idx]
-            stored_label = _noisy_label(level)
-            start_proc = time.time()
+            level_idx = (level_idx + 1) % len(CLOGGING_LEVELS)
+            logger.info(f"🔄 Nouvel enregistrement : {level}%")
 
-            _, signal = generate_signal(level, CHUNK_DURATION)
+            debut = datetime.now(timezone.utc)
+            lignes = lignes_audio(enregistrement(level, RECORDING_DURATION), debut, _noisy_label(level))
 
-            now = datetime.now(timezone.utc)
-            reduced_sig = signal[::DECIMATE_FACTOR]
-            time_step = 1.0 / (SAMPLE_RATE / DECIMATE_FACTOR)
-            base_ts = now.timestamp()
-
-            buffer = []
-            for i, val in enumerate(reduced_sig):
-                ts = datetime.fromtimestamp(base_ts + i * time_step, timezone.utc)
-                buffer.append((ts, float(val), int(stored_label)))
-
-            insert_batch(conn, buffer)
-            counter += 1
-
-            elapsed = time.time() - start_proc
-            time.sleep(max(0, CHUNK_DURATION - elapsed))
+            # Écrit seconde par seconde, comme un vrai capteur
+            fin_bloc, bloc = debut + timedelta(seconds=CHUNK_DURATION), []
+            for ligne in lignes:
+                if ligne[0] >= fin_bloc:
+                    ecrire(conn, bloc, fin_bloc)
+                    fin_bloc, bloc = fin_bloc + timedelta(seconds=CHUNK_DURATION), []
+                bloc.append(ligne)
+            ecrire(conn, bloc, fin_bloc)
 
     except KeyboardInterrupt:
         pass

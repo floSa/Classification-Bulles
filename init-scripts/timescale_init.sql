@@ -6,7 +6,8 @@ CREATE EXTENSION IF NOT EXISTS timescaledb;
 CREATE TABLE audio_data (
     time        TIMESTAMPTZ       NOT NULL,
     amplitude   REAL              NOT NULL,
-    label       INTEGER           NOT NULL
+    label       INTEGER           NOT NULL,
+    recording   BIGINT            -- enregistrement d'origine (une installation, un bouchage)
 );
 
 -- Turn it into a hypertable

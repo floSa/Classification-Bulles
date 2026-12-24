@@ -7,6 +7,7 @@ pour éviter la duplication de code entre les services.
 from .config import (
     SAMPLE_RATE,
     CHUNK_DURATION,
+    RECORDING_DURATION,
     DECIMATE_FACTOR,
     AMPLITUDE_SCALE,
     IMG_SIZE,
@@ -15,12 +16,14 @@ from .config import (
     LABEL_TO_INDEX,
     INDEX_TO_LABEL,
     LABEL_NOISE_RATE,
+    SIMULATEUR,
     TimescaleConfig,
     MongoConfig,
     MinIOConfig,
 )
 
 from .db_connections import (
+    ensure_recording_column,
     get_timescale_connection,
     get_mongo_client,
     get_mongo_collection,
@@ -28,6 +31,8 @@ from .db_connections import (
 )
 
 from .signal_processing import (
+    enregistrement,
     generate_signal,
+    lignes_audio,
     insert_batch,
 )

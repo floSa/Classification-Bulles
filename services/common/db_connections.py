@@ -47,6 +47,12 @@ def get_timescale_connection(max_retries: int = 10, retry_delay: float = 5.0):
     
     raise ConnectionError("❌ Impossible de se connecter à TimescaleDB après plusieurs tentatives")
 
+def ensure_recording_column(conn):
+    """Ajoute la colonne `recording` aux bases créées avant elle ; les anciennes lignes y sont vides."""
+    with conn.cursor() as cur:
+        cur.execute("ALTER TABLE audio_data ADD COLUMN IF NOT EXISTS recording BIGINT;")
+    conn.commit()
+
 # =============================================================================
 # MONGODB
 # =============================================================================

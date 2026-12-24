@@ -40,6 +40,9 @@ class FausseBase:
     def fetchone(self):
         return (max(self.lignes, default=None),)
 
+    def commit(self):
+        pass
+
     def close(self):
         pass
 
