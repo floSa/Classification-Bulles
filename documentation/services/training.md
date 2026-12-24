@@ -55,6 +55,7 @@ l'historique : comptez environ 40 minutes du premier lancement au modèle prêt
 Le premier lancement télécharge les poids ImageNet de MobileNetV2 (14 Mo), avant d'attendre les
 données. Sans Internet, le service l'écrit dans les logs et sur le tableau de bord, puis réessaie
 toutes les minutes. Un réseau muet pendant 30 s compte comme une panne.
+Ils restent dans le volume `torch_cache` : recréer le conteneur ne les retélécharge pas.
 
 ## Lancement
 

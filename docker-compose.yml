@@ -168,8 +168,10 @@ services:
       - MINIO_ENDPOINT=minio-db:9000
       - MINIO_ACCESS_KEY=${MINIO_ROOT_USER}
       - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD}
+      - TORCH_HOME=/cache/torch
     volumes:
       - ./models:/app/models
+      - torch_cache:/cache/torch   # poids préentraînés, gardés quand le conteneur est recréé
     depends_on:
       mongo_db:
         condition: service_started
@@ -251,6 +253,7 @@ volumes:
   timescale_data:
   mongo_data:
   minio_data:
+  torch_cache:
 
 
 networks:
