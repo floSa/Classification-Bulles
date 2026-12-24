@@ -41,6 +41,8 @@ Imports partagés : `common.config` (`SAMPLE_RATE`, `DECIMATE_FACTOR`, `MongoCon
 Le service persiste sa position dans la collection `state_checkpoints` (curseur
 d'extraction), ce qui permet la reprise après redémarrage et évite les doublons. En cas de
 trou dans l'audio (base ou acquisition coupée), il reprend à la première mesure qui suit.
+Au tout premier démarrage, sans curseur, il commence 30 s avant l'instant présent : l'historique
+d'une heure n'est pas découpé.
 
 ## Flux de données
 
