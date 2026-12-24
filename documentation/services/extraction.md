@@ -33,6 +33,7 @@ Imports partagés : `common.config` (`SAMPLE_RATE`, `DECIMATE_FACTOR`, `MongoCon
 1. Lecture d'un bloc TimescaleDB (`BATCH_DURATION + MARGIN_DURATION`).
 2. Détection des pics via `scipy.signal.find_peaks(height=PEAK_HEIGHT, distance=MIN_PEAK_DISTANCE)`.
 3. Découpage de `BUBBLE_LENGTH` autour de chaque pic (avec `PRE_ROLL`).
+   Une fenêtre à cheval sur deux enregistrements est écartée.
 4. Insertion dans MongoDB (`bubbles`) avec `processed=false`.
 
 ## Checkpoint / reprise
@@ -44,7 +45,7 @@ trou dans l'audio (base ou acquisition coupée), il reprend à la première mesu
 ## Flux de données
 
 - **Entrée** : table `audio_data` (TimescaleDB).
-- **Sortie** : collection `bubbles` (MongoDB) — `timestamp`, `label`, `amplitude_max`,
+- **Sortie** : collection `bubbles` (MongoDB) — `timestamp`, `label`, `recording`, `amplitude_max`,
   `duration_sec`, `sample_rate`, `raw_audio`, `processed=false`.
 
 ## Lancement

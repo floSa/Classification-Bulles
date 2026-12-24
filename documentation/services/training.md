@@ -12,6 +12,7 @@ profil Compose `training`.
 |---|---|
 | `main.py` | Boucle d'entraînement PyTorch (AMP, sauvegarde du meilleur modèle) |
 | `utils.py` | `BubbleDataset` (chargement des images depuis MinIO), `get_transforms()`, `MODEL_FILENAME` |
+| `decoupage.py` | `split_by_recording()` : aucun enregistrement des deux côtés |
 | `Dockerfile` | `pytorch/pytorch:2.1.0-cuda12.1-cudnn8-runtime` |
 | `requirements.txt` | `torch==2.1.0`, `torchvision==0.16.0`, `psycopg2-binary`, `pymongo`, `minio`, `Pillow`, `numpy`, `python-dotenv` |
 
@@ -24,7 +25,7 @@ profil Compose `training`.
 | `BATCH_SIZE` | 32 |
 | `EPOCHS` | 10 |
 | `LEARNING_RATE` | 0,001 (Adam) |
-| `VAL_SPLIT` | 0,2 |
+| `VAL_SPLIT` | 0,2 des **enregistrements** de chaque niveau (`decoupage.py`), jamais des bulles isolées |
 | Loss | CrossEntropyLoss |
 | Mixed precision | `torch.amp.autocast("cuda")` + `torch.cuda.amp.GradScaler()` |
 

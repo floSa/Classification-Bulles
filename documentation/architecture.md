@@ -61,7 +61,7 @@ bornées dans les `requirements.txt`.
 ## 4. Flux de bout en bout
 
 1. **Acquisition** génère l'audio (44 100 Hz), décime x11 (~4009 Hz) et insère
-   `(time, amplitude, label)` dans TimescaleDB (`audio_data`).
+   `(time, amplitude, label, recording)` dans TimescaleDB (`audio_data`).
 2. **Extraction** lit TimescaleDB par blocs de **1,0 s**, détecte les pics
    (`scipy.signal.find_peaks`, seuil `0.3`), découpe des snippets de **0,2 s** et les écrit
    dans MongoDB (`bubbles`, `processed=false`).
@@ -107,7 +107,7 @@ flowchart TD
 ```
 
 Le **package `common`** ([services/common/](../services/common/)) est importé par tous les
-services applicatifs : constantes de traitement, `BUBBLE_PARAMS`, classes de config DB et
+services applicatifs : constantes de traitement, simulateurs, classes de config DB et
 fonctions de connexion avec retry.
 
 ---

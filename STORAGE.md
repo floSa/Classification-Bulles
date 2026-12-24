@@ -20,7 +20,8 @@ Le Bubble Project utilise une architecture de stockage **polyglotte** pour répo
 CREATE TABLE audio_data (
     time        TIMESTAMPTZ NOT NULL,
     amplitude   REAL        NOT NULL,
-    label       INTEGER     NOT NULL
+    label       INTEGER     NOT NULL,
+    recording   BIGINT      -- enregistrement d'origine
 );
 ```
 
