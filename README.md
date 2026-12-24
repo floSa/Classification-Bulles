@@ -13,6 +13,8 @@ visualise via un dashboard Streamlit temps réel avec prédictions ML (MobileNet
 
 ![Démo temps réel](demo.gif)
 
+*Démo enregistrée avant l'ajout de l'estimation par conduite et de sa marge d'erreur.*
+
 ## Architecture
 
 Pipeline de **10 services** (4 d'infrastructure, 6 applicatifs) orchestrés par Docker
@@ -21,7 +23,7 @@ Compose sur un réseau bridge unique.
 Infrastructure :
 1. **TimescaleDB** (port hôte 5433) : séries temporelles (audio brut).
 2. **MongoDB** (port hôte 27018) : feature store (métadonnées + prédictions).
-3. **MinIO** (ports 9000/9001) : data lake (spectrogrammes).
+3. **MinIO** (ports 9000/9001) : data lake (spectrogrammes), servi par Silo, la suite de MinIO.
 4. **MinIO Init** : création du bucket `spectrograms`.
 
 Services applicatifs (Python) :
@@ -45,7 +47,9 @@ flowchart LR
     ext -->|events| mg
     mg -->|non traités| trf[Transformation]
     trf -->|PNG 224x224| mo
-    mo -->|images| inf[Inference]
+    mo -->|images| trn[Training]
+    trn -->|modèle| inf[Inference]
+    mo -->|images| inf
     inf -->|predictions| mg
   end
   subgraph Visu
@@ -53,6 +57,7 @@ flowchart LR
   end
   mg --> app
   mo --> app
+  app -->|demande une prédiction| inf
 ```
 
 > Détails : [documentation/architecture.md](documentation/architecture.md).
@@ -72,20 +77,28 @@ flowchart LR
 
 **Prérequis**
 
-- Linux / WSL2 (Ubuntu recommandé).
+- Linux / WSL2 (Ubuntu recommandé), et un accès Internet au premier lancement (images, poids du modèle).
 - Docker et Docker Compose. Sous WSL2 : [Docker Desktop](https://www.docker.com/products/docker-desktop/) avec l'intégration WSL2.
 - 4 Go+ de RAM alloués à Docker.
-- GPU NVIDIA + CUDA pour Training/Inference. Sans GPU, ces deux conteneurs ne démarrent pas ; le reste fonctionne, sans prédictions. Sous WSL2 : [drivers NVIDIA pour WSL](https://developer.nvidia.com/cuda/wsl).
+- GPU NVIDIA + CUDA pour Training/Inference. Sans GPU, ces deux conteneurs ne démarrent pas ; le reste fonctionne, sans prédictions. Sous WSL2 : [drivers NVIDIA pour WSL](https://developer.nvidia.com/cuda/wsl) ; sous Linux, le NVIDIA Container Toolkit. L'image PyTorch pèse environ 7 Go.
 
 **Lancement**
 
 ```bash
 cp .env.example .env        # renseigner les identifiants
-docker compose up -d --build            # sans training
-docker compose --profile training up -d --build   # avec le service training
+docker compose --profile training up -d --build   # toute la chaîne
 ```
 
-La première construction peut prendre quelques minutes.
+La première construction peut prendre quelques minutes. Ensuite, comptez environ 40 minutes avant que
+le modèle soit prêt : jusque-là, le dashboard n'affiche que des barres de progression.
+
+`docker compose up -d --build`, sans le profil, ne lance pas l'entraînement : à réserver au cas où un
+modèle est déjà dans `models/`. Sans GPU, lancer le reste de la chaîne (le dashboard reste alors sur
+les barres de progression, faute de modèle) :
+
+```bash
+docker compose up -d --build timescale_db mongo_db minio-db minio_init acquisition extraction transformation app
+```
 
 **Accès**
 
@@ -106,7 +119,7 @@ Variables lues dans [.env.example](.env.example). Les identifiants des stores
 |---|---|---|
 | `SIMULATEUR` | `physique` | `physique` ou `ancien`. Chacun a son modèle et ses bulles, jamais mélangés. |
 | `LABEL_NOISE_RATE` | `0.0` | Probabilité par enregistrement de stocker un mauvais label (capteur imparfait). 0.03–0.05 = réaliste. |
-| `FORCE_CLEAN` | `false` | Si `true`, purge `audio_data` et supprime le modèle, mais seulement si `audio_data` est vide au démarrage : sans effet sur une base déjà remplie. |
+| `FORCE_CLEAN` | `false` | Si `true`, supprime le modèle du simulateur choisi quand l'acquisition démarre sur une base vide. Sans effet sur une base déjà remplie. |
 
 ## API / Endpoints
 
@@ -125,10 +138,12 @@ La prédiction se fait à la demande : le dashboard appelle l'API pour la derni�
 uv run --no-project --python 3.12 --with-requirements requirements-dev.txt python -m pytest tests/ -v
 ```
 
+PyTorch et Streamlit ne sont pas dans `requirements-dev.txt` : les tests qui en ont besoin sont sautés.
+
 ## Structure du projet
 
 ```text
-classification_bubbles/
+Classification-Bulles/
 ├── docker-compose.yml        # orchestration des 10 services
 ├── .env.example              # template de configuration
 ├── README.md                 # ce fichier
@@ -140,7 +155,7 @@ classification_bubbles/
 ├── tests/                    # tests unitaires
 ├── documentation/            # architecture, sécurité, fiches services
 └── services/
-    ├── common/               # package partagé (config, connexions, signal)
+    ├── common/               # package partagé (config, connexions, simulateurs, référence)
     ├── acquisition/          # génération de signaux
     ├── extraction/           # détection d'événements
     ├── transformation/       # spectrogrammes + upload MinIO
@@ -166,8 +181,8 @@ Le premier simulateur reste disponible avec `SIMULATEUR=ancien`.
 
 - **Package `common`** : code partagé entre services (connexions DB, config, traitement du signal).
 - **Temps réel** : acquisition et extraction traitent par blocs de **1,0 s** ; l'inférence se fait à la demande, avec un timeout court.
-- **Optimisation** : audio en `float16`, spectrogrammes 224×224, décimation x11.
-- **Rétention** : TimescaleDB configuré avec une politique de 24 h.
+- **Optimisation** : audio en `float32` (`REAL` en base), spectrogrammes 224×224, décimation x11.
+- **Rétention** : 24 h sur l'audio brut (TimescaleDB). MongoDB et MinIO ne sont jamais purgés.
 - **GPU** : Training et Inference utilisent CUDA via les images PyTorch officielles.
 - **Backpressure** : retry exponentiel sur MinIO pour absorber la surcharge.
 
