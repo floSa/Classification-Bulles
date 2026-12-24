@@ -61,21 +61,23 @@ bornées dans les `requirements.txt`.
 ## 4. Flux de bout en bout
 
 1. **Acquisition** génère l'audio (44 100 Hz), décime x11 (~4009 Hz) et insère
-   `(time, amplitude, label, recording)` dans TimescaleDB (`audio_data`).
+   `(time, amplitude, label, recording)` dans TimescaleDB (`audio_data`). La table `recordings` note
+   la conduite de chaque enregistrement, et s'il est sa référence propre.
 2. **Extraction** lit TimescaleDB par blocs de **1,0 s**, détecte les pics
    (`scipy.signal.find_peaks`, seuil `0.3`), découpe des snippets de **0,2 s** et les écrit
    dans MongoDB (`bubbles`, `processed=false`).
 3. **Transformation** lit les bulles non traitées, calcule un spectrogramme
    (`nperseg=256`, `noverlap=128`), le convertit en PNG 224×224 (LANCZOS), l'envoie sur
-   MinIO (bucket `spectrograms`) et repasse le document à `processed=true`.
+   MinIO (bucket `spectrograms`), note la fréquence de la bulle et passe le document à
+   `processed=true`.
 4. **Training** (profil `training`) charge les images depuis MinIO, entraîne MobileNetV2 et
    écrit `models/bubble_classifier_physique.pth`. Il apprend aussi l'écart de fréquence entre une
    conduite bouchée et la même conduite propre (fichier `.json` à côté).
 5. **Inference** charge le modèle et répond à `/predict/{bubble_id}`, avec une estimation par
    conduite et sa marge d'erreur ; la `prediction` est
    écrite dans le document pour ne pas être recalculée.
-6. **Dashboard** lit MongoDB (événements + prédictions) et MinIO
-   (spectrogrammes) pour la visualisation.
+6. **Dashboard** lit MongoDB (dernière bulle) et MinIO (spectrogramme), et demande la
+   prédiction à l'API. Avant qu'un modèle existe, il affiche la progression lue dans `models/`.
 
 ```mermaid
 flowchart TD
@@ -93,24 +95,27 @@ flowchart TD
     inf[inference]
     app[app dashboard]
   end
-  acq -->|audio float16| ts
+  acq -->|audio float32| ts
   ts -->|lecture batch 1s| ext
   ext -->|snippets + labels| mg
   mg -->|non traités| trf
   trf -->|PNG 224x224| mo
   trf -->|update status| mg
+  mg -->|labels| trn
   mo -->|images| trn
-  trn -->|.pth| md
+  trn -->|.pth + .json| md
   md -->|load model| inf
   mo -->|images| inf
   inf -->|predictions| mg
   mg -->|events + preds| app
   mo -->|spectrogrammes| app
+  app -->|/predict| inf
+  md -->|progression| app
 ```
 
 Le **package `common`** ([services/common/](../services/common/)) est importé par tous les
-services applicatifs : constantes de traitement, simulateurs, classes de config DB et
-fonctions de connexion avec retry.
+services applicatifs : constantes de traitement, simulateurs, comparaison à la référence,
+classes de config DB et fonctions de connexion avec retry.
 
 ---
 
@@ -125,7 +130,8 @@ fonctions de connexion avec retry.
 | `timescale_data` | `timescale_db` | `/var/lib/postgresql/data` |
 | `mongo_data` | `mongo_db` | `/data/db` |
 | `minio_data` | `minio-db` | `/data` (objets) |
-| `./models` (bind) | `acquisition`, `training`, `inference`, `app` | `/app/models` : modèle `.pth` + fichiers de progression |
+| `torch_cache` | `training` | `/cache/torch` : poids préentraînés de MobileNetV2 |
+| `./models` (bind) | `acquisition`, `training`, `inference`, `app` | `/app/models` : modèle `.pth`, son fichier `.json`, fichiers de progression |
 
 ---
 
