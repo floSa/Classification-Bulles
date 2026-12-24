@@ -180,6 +180,7 @@ def run():
         
     except Exception as e:
         logger.error(f"Erreur: {e}")
+        raise
     finally:
         conn.close()
 

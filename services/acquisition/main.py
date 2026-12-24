@@ -34,10 +34,10 @@ def check_data_exists() -> bool:
     try:
         conn = get_timescale_connection(max_retries=5, retry_delay=2.0)
         with conn.cursor() as cur:
-            cur.execute("SELECT COUNT(*) FROM audio_data LIMIT 1;")
-            count = cur.fetchone()[0]
+            cur.execute("SELECT EXISTS (SELECT 1 FROM audio_data);")
+            exists = cur.fetchone()[0]
         conn.close()
-        return count > 0
+        return exists
     except Exception as e:
         logger.warning(f"⚠️ Erreur vérification DB: {e}")
         return False
