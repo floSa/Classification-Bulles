@@ -7,8 +7,8 @@ Particularités :
 - Le modèle est rechargé automatiquement s'il apparaît ou est mis à jour
   après le démarrage du service (utile : training et inference tournent en
   parallèle, le fichier .pth peut arriver après le boot de l'API).
-- Les prédictions sont écrites dans MongoDB (cache) pour éviter qu'un client
-  ré-interroge l'API à chaque rafraîchissement pour la même bulle.
+- Les prédictions sont écrites dans MongoDB (cache) avec la version du modèle :
+  elles sont recalculées dès que le modèle change.
 """
 
 import os
@@ -41,6 +41,7 @@ logger = logging.getLogger("Inference_Service")
 # =============================================================================
 
 model = None
+model_version = None       # empreinte du .pth chargé
 model_mtime = 0.0          # mtime du .pth chargé en mémoire
 device = None
 minio_client = None
@@ -87,21 +88,21 @@ def try_reload_model() -> bool:
     Recharge le modèle si le fichier .pth est apparu ou a été mis à jour
     depuis le dernier chargement. Retourne True si un (re)chargement a eu lieu.
     """
-    global model, model_mtime
+    global model, model_version, model_mtime
 
     current_mtime = _file_mtime(MODEL_PATH)
     if current_mtime == 0.0:
         return False
-    if model is not None and current_mtime <= model_mtime:
+    if model is not None and current_mtime == model_mtime:
         return False
 
-    new_model = load_model(device)
-    if new_model is None:
+    charge = load_model(device)
+    if charge is None:
         return False
 
-    model = new_model
+    model, model_version = charge
     model_mtime = current_mtime
-    logger.info(f"✅ Modèle (re)chargé depuis {MODEL_PATH} (mtime={current_mtime})")
+    logger.info(f"✅ Modèle (re)chargé depuis {MODEL_PATH} (version={model_version})")
     return True
 
 
@@ -171,7 +172,7 @@ async def predict_single(bubble_id: str):
     """
     Prédiction pour une bulle donnée.
 
-    Si une prédiction est déjà stockée dans MongoDB on la renvoie sans
+    Si une prédiction de ce modèle est déjà stockée dans MongoDB on la renvoie sans
     refaire passer l'image dans le modèle (cache implicite).
     """
     if model is None:
@@ -179,6 +180,9 @@ async def predict_single(bubble_id: str):
         try_reload_model()
     if model is None:
         raise HTTPException(status_code=503, detail="Modèle non chargé")
+
+    # Le modèle peut être remplacé pendant le calcul : on garde le même couple jusqu'au bout
+    modele, version = model, model_version
 
     from bson import ObjectId
 
@@ -195,9 +199,9 @@ async def predict_single(bubble_id: str):
             raise HTTPException(status_code=409, detail=(
                 f"Bulle du simulateur « {origine} », modèle appris sur « {SIMULATEUR} » : pas de prédiction"))
 
-        # Cache : si la bulle a déjà été prédite, ne pas recalculer
+        # Cache : si la bulle a déjà été prédite par ce modèle, ne pas recalculer
         cached = doc.get("prediction")
-        if cached and "class" in cached and "confidence" in cached:
+        if cached and cached.get("model") == version and "class" in cached and "confidence" in cached:
             return PredictionResponse(
                 bubble_id=bubble_id,
                 predicted_class=cached["class"],
@@ -211,8 +215,8 @@ async def predict_single(bubble_id: str):
         if not s3_key:
             raise HTTPException(status_code=400, detail="Spectrogramme non disponible")
 
-        predicted_class, confidence, rate = await asyncio.to_thread(predict_from_s3, s3_key)
-        taux = {"rate": rate, **recording_estimate(doc.get("recording"), rate)}
+        predicted_class, confidence, rate = await asyncio.to_thread(predict_from_s3, s3_key, modele)
+        taux = {"rate": rate, **recording_estimate(doc.get("recording"), rate, version)}
 
         now = datetime.now(timezone.utc)
         # Persist en cache pour les prochains appels
@@ -224,6 +228,7 @@ async def predict_single(bubble_id: str):
                     "label": INDEX_TO_LABEL[predicted_class],
                     "confidence": float(confidence),
                     "predicted_at": now,
+                    "model": version,
                     **taux,
                 }}},
             )
@@ -250,19 +255,19 @@ async def predict_single(bubble_id: str):
 # INFÉRENCE
 # =============================================================================
 
-def recording_estimate(recording, rate: float) -> dict:
-    """Moyenne de ce taux et de ceux des bulles déjà prédites du même enregistrement."""
+def recording_estimate(recording, rate: float, version: str) -> dict:
+    """Moyenne de ce taux et de ceux des bulles déjà prédites, même enregistrement et même modèle."""
     if recording is None:  # bulle d'avant la colonne `recording`
         return {}
     autres = next(mongo_col.aggregate([
-        {"$match": {"recording": recording, "prediction.rate": {"$exists": True}}},
+        {"$match": {"recording": recording, "prediction.model": version}},
         {"$group": {"_id": None, "somme": {"$sum": "$prediction.rate"}, "n": {"$sum": 1}}},
     ]), {"somme": 0.0, "n": 0})
     n = autres["n"] + 1
     return {"recording_rate": (autres["somme"] + rate) / n, "recording_bubbles": n}
 
 
-def predict_from_s3(s3_key: str) -> tuple[int, float, float]:
+def predict_from_s3(s3_key: str, modele) -> tuple[int, float, float]:
     """Charge un spectrogramme depuis MinIO ; renvoie (classe, confiance, taux moyen en %)."""
     response = minio_client.get_object(MinIOConfig.BUCKET, s3_key)
     img_data = response.read()
@@ -272,9 +277,9 @@ def predict_from_s3(s3_key: str) -> tuple[int, float, float]:
     image = Image.open(io.BytesIO(img_data)).convert('L').convert('RGB')
     tensor = preprocess_image(image).unsqueeze(0).to(device)
 
-    model.eval()
+    modele.eval()
     with torch.no_grad():
-        outputs = model(tensor)
+        outputs = modele(tensor)
         probabilities = torch.softmax(outputs, dim=1)
         confidence, predicted = torch.max(probabilities, 1)
 

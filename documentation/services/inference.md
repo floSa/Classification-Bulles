@@ -22,8 +22,9 @@ recharge le modèle à chaud quand Training en produit un nouveau. Service **GPU
 | `GET` | `/health` | État du service et du modèle (`model_loaded`, `device`) |
 | `GET` | `/predict/{bubble_id}` | Prédiction à la demande pour un document MongoDB |
 
-`/predict/{bubble_id}` lit puis **écrit** la prédiction dans MongoDB : le dashboard consomme
-ce cache et n'appelle l'API que pour les bulles non encore prédites.
+`/predict/{bubble_id}` écrit la prédiction dans MongoDB avec l'empreinte du modèle. Au prochain
+appel, elle est relue telle quelle, ou recalculée si le modèle a changé. Le dashboard passe
+toujours par l'API.
 
 Une bulle produite par un autre simulateur que celui du modèle est refusée (code **409**).
 

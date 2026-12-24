@@ -3,6 +3,8 @@
 Fonctions de chargement du modèle et prétraitement des images.
 """
 
+import hashlib
+import io
 import os
 import logging
 import sys
@@ -39,7 +41,7 @@ def load_model(device: torch.device):
         device: torch.device sur lequel charger le modèle
     
     Returns:
-        Modèle chargé ou None si le fichier n'existe pas
+        (modèle, version) ou None si le fichier n'existe pas ; la version est l'empreinte du fichier
     """
     model_path = os.path.join(MODELS_DIR, MODEL_FILENAME)
     
@@ -53,14 +55,16 @@ def load_model(device: torch.device):
         model.classifier[1] = nn.Linear(model.last_channel, NUM_CLASSES)
         
         # Chargement des poids
-        state_dict = torch.load(model_path, map_location=device)
+        with open(model_path, "rb") as f:
+            contenu = f.read()
+        state_dict = torch.load(io.BytesIO(contenu), map_location=device)
         model.load_state_dict(state_dict)
         
         model.to(device)
         model.eval()
         
         logger.info(f"✅ Modèle chargé depuis {model_path}")
-        return model
+        return model, hashlib.sha256(contenu).hexdigest()[:12]
         
     except Exception as e:
         logger.error(f"❌ Erreur chargement modèle: {e}")

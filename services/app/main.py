@@ -93,7 +93,7 @@ def get_prediction_from_inference(bubble_id: str) -> dict:
         # Service non disponible (normal au démarrage)
         pass
     except requests.exceptions.Timeout:
-        # Timeout - utiliser le fallback MongoDB
+        # Calcul encore en cours : la réponse sera prête au prochain rafraîchissement
         pass
     except Exception:
         pass
@@ -240,7 +240,7 @@ def render_realtime_mode():
         else:
             st.warning("Aucun spectrogramme")
     
-    # --- Prédiction (cache MongoDB en priorité, API en fallback) ---
+    # --- Prédiction ---
     bubble_id = bubble.get("_id")
     label = bubble.get("label", "?")
 
@@ -250,35 +250,23 @@ def render_realtime_mode():
     with col_p1:
         st.metric("Label Réel (Taux de bouchage)", f"{label}%")
 
+    # Toujours par l'API : elle garde ses réponses et sait si le modèle a changé depuis
+    prediction = get_prediction_from_inference(bubble_id) if bubble_id else None
     with col_p2:
-        # 1) Prédiction déjà en cache Mongo -> on l'affiche sans appeler l'API.
-        mongo_pred, prediction = bubble.get("prediction"), None
-        if mongo_pred and "label" in mongo_pred:
+        if prediction and "refus" in prediction:
+            st.warning(prediction["refus"])
+        elif prediction:
             st.metric(
                 "Prédiction",
-                f"{mongo_pred.get('label')}%",
-                delta=f"{mongo_pred.get('confidence', 0) * 100:.0f}% confiance",
+                f"{prediction.get('predicted_label', '?')}",
+                delta=f"{prediction.get('confidence', 0) * 100:.0f}% confiance",
             )
-        elif bubble_id:
-            # 2) Sinon on appelle l'API (qui écrira le résultat en cache pour
-            #    les prochains refresh).
-            prediction = get_prediction_from_inference(bubble_id)
-            if prediction and "refus" in prediction:
-                st.warning(prediction["refus"])
-            elif prediction:
-                st.metric(
-                    "Prédiction",
-                    f"{prediction.get('predicted_label', '?')}",
-                    delta=f"{prediction.get('confidence', 0) * 100:.0f}% confiance",
-                )
-            else:
-                st.metric("Prédiction", "⏳ En attente")
         else:
             st.metric("Prédiction", "⏳ En attente")
 
     with col_p3:
         # Une bulle seule trompe souvent : moyenne des bulles déjà vues de cet enregistrement
-        moyenne = mongo_pred or prediction or {}
+        moyenne = prediction or {}
         if moyenne.get("recording_rate") is not None:
             st.metric(
                 "Taux estimé sur l'enregistrement",
