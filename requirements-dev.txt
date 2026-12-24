@@ -1,5 +1,3 @@
-pytest>=7.0
-pytest-cov
-numpy
-scipy
-Pillow
+-r services/transformation/requirements.txt
+pytest~=9.0
+pytest-cov~=7.0

@@ -42,11 +42,13 @@ class TestSignalGeneration:
         """Vérifie que les différents niveaux produisent des signaux différents."""
         signals = {}
         for level in CLOGGING_LEVELS:
-            _, signal = generate_signal(level, 1.0)
-            signals[level] = np.std(signal.astype(np.float32))  # Convert to float32 for std
+            # Moyenne sur 20 tirages : un tirage seul inverse parfois l'ordre
+            signals[level] = np.mean([
+                np.std(generate_signal(level, 1.0)[1].astype(np.float32))
+                for _ in range(20)
+            ])
         
         # Le bruit devrait augmenter avec le niveau de bouchage
-        # (pas toujours strict à cause du caractère aléatoire, mais tendance générale)
         assert signals[0] < signals[80], "Niveau 0 devrait avoir moins de variabilité que niveau 80"
     
     def test_generate_signal_time_axis_correct(self):
