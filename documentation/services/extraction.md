@@ -39,7 +39,7 @@ Imports partagés : `common.config` (`SAMPLE_RATE`, `DECIMATE_FACTOR`, `MongoCon
 
 Le service persiste sa position dans la collection `state_checkpoints` (curseur
 d'extraction), ce qui permet la reprise après redémarrage et évite les doublons. En cas de
-gap temporel prolongé, il saute au temps présent.
+trou dans l'audio (base ou acquisition coupée), il reprend à la première mesure qui suit.
 
 ## Flux de données
 

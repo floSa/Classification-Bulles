@@ -103,6 +103,13 @@ def fetch_audio_segment(conn, start_time, duration_with_margin):
     return times, amps, labels
 
 
+def next_audio_time(conn, after):
+    """Première mesure à partir de `after`, ou None si rien n'est encore écrit."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT min(time) FROM audio_data WHERE time >= %s;", (after,))
+        return cur.fetchone()[0]
+
+
 def process_and_extract(times, amps, labels):
     """
     Cœur du système : Détection de pics et découpage.
@@ -173,9 +180,6 @@ def main():
         exit(1)
     
     try:
-        consecutive_empty = 0  # Compteur de tentatives infructueuses consécutives
-        MAX_EMPTY_RETRIES = 10  # Après 10 tentatives vides (~20s), on saute au présent
-        
         while True:
             # 1. Où en sommes-nous ?
             current_cursor = get_last_checkpoint(db, pg_conn)
@@ -188,54 +192,28 @@ def main():
             
             # 2. Logique Turbo vs Wait
             if target_next_cursor > safety_now:
-                wait_seconds = (target_next_cursor - safety_now).total_seconds()
-                if wait_seconds > 0:
-                    time.sleep(1.0)
-                    continue
+                time.sleep(1.0)
+                continue
 
-            # 3. Récupération des données (Batch + Marge)
+            # 3. Où commence le bloc suivant ? Demandé avant la lecture : tout ce qui
+            #    précède est alors déjà écrit. Plus loin que prévu = trou dans l'audio.
+            suite = next_audio_time(pg_conn, target_next_cursor)
+            if suite is None:
+                time.sleep(1.0)
+                continue
+            if suite - target_next_cursor > timedelta(seconds=BATCH_DURATION):
+                logger.warning(f"⚠️ Trou dans l'audio après {current_cursor}, reprise à {suite}")
+            target_next_cursor = suite
+
+            # Récupération des données (Batch + Marge)
             times, amps, labels = fetch_audio_segment(
                 pg_conn, 
                 current_cursor, 
                 BATCH_DURATION + MARGIN_DURATION
             )
-            
-            # Si pas de données - gérer le gap temporel
-            if times is None or len(times) < 10:
-                consecutive_empty += 1
-                logger.info(f"⏳ Pas de données à {current_cursor}. Tentative {consecutive_empty}/{MAX_EMPTY_RETRIES}...")
-                
-                # Après trop de tentatives, sauter au temps actuel (gap temporel détecté)
-                if consecutive_empty >= MAX_EMPTY_RETRIES:
-                    new_cursor = datetime.now(timezone.utc) - timedelta(seconds=5)
-                    logger.warning(f"⚠️ Gap temporel détecté ! Saut de {current_cursor} à {new_cursor}")
-                    update_checkpoint(db, new_cursor)
-                    consecutive_empty = 0
-                else:
-                    time.sleep(2.0)
-                continue
-            
-            # Vérification de complétude
-            last_point_time = times[-1].replace(tzinfo=timezone.utc)
-            if last_point_time < target_next_cursor:
-                # DONNÉES INCOMPLÈTES
-                consecutive_empty += 1
-                logger.info(f"⚠️ Données partielles à {current_cursor} (Fin: {last_point_time.time()} < Cible: {target_next_cursor.time()}). Tentative {consecutive_empty}/{MAX_EMPTY_RETRIES}...")
-                
-                if consecutive_empty >= MAX_EMPTY_RETRIES:
-                    new_cursor = datetime.now(timezone.utc) - timedelta(seconds=5)
-                    logger.warning(f"⚠️ Gap temporel détecté (sur incomplet) ! Saut de {current_cursor} à {new_cursor}")
-                    update_checkpoint(db, new_cursor)
-                    consecutive_empty = 0
-                else:
-                    time.sleep(0.5)
-                continue
-
-            # Reset du compteur si on a des données COMPLÈTES
-            consecutive_empty = 0
 
             # 4. Traitement
-            bubbles = process_and_extract(times, amps, labels)
+            bubbles = [] if times is None else process_and_extract(times, amps, labels)
             
             # 5. Sauvegarde Mongo
             if bubbles:
