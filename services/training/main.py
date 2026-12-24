@@ -227,7 +227,11 @@ def train_model():
     scaler = torch.cuda.amp.GradScaler() if use_amp else None
 
     # 3. Boucle d'entraînement
-    best_acc = 0.0
+    # Écrit à part, publié seulement à la fin : l'inférence et le tableau de bord ne voient
+    # jamais un modèle à moitié entraîné, et un arrêt en route ne passe pas pour un succès
+    best_acc = -1.0
+    model_path = os.path.join(MODELS_DIR, MODEL_FILENAME)
+    partial_path = model_path + ".partiel"
 
     for epoch in range(EPOCHS):
         model.train()
@@ -288,9 +292,11 @@ def train_model():
         # Sauvegarde du meilleur modèle
         if val_acc > best_acc:
             best_acc = val_acc
-            save_path = os.path.join(MODELS_DIR, MODEL_FILENAME)
-            torch.save(model.state_dict(), save_path)
-            logger.info(f"💾 Modèle sauvegardé (Meilleur Val Acc: {best_acc:.4f})")
+            torch.save(model.state_dict(), partial_path)
+            logger.info(f"💾 Modèle retenu (Meilleur Val Acc: {best_acc:.4f})")
+
+    os.replace(partial_path, model_path)
+    logger.info(f"✅ Modèle publié : {model_path}")
 
     # Marquer l'entraînement comme terminé
     progress_data = {

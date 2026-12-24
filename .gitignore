@@ -12,6 +12,7 @@ build/
 
 # Models binaires lourds
 models/*.pth
+models/*.partiel
 
 # Outils d'assistance (sessions locales, configs IDE, worktrees temporaires)
 .claude/

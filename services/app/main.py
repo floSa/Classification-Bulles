@@ -60,20 +60,8 @@ def load_json_file(filepath):
     return {}
 
 
-def is_training_finished() -> bool:
-    """Vérifie si l'entraînement est terminé (100%)."""
-    if not os.path.exists(TRAINING_PROGRESS_FILE):
-        return False
-        
-    try:
-        train_prog = load_json_file(TRAINING_PROGRESS_FILE)
-        return train_prog.get("status") == "completed"
-    except Exception:
-        return False
-
-
 def model_exists() -> bool:
-    """Vérifie si le fichier modèle existe."""
+    """Vérifie si le modèle est prêt : l'entraînement ne le publie qu'une fois terminé."""
     return os.path.exists(os.path.join(MODELS_DIR, MODEL_FILE))
 
 
@@ -116,8 +104,7 @@ def determine_refresh_interval() -> int:
     Returns:
         Intervalle en millisecondes
     """
-    # Si le modèle existe et training terminé → mode temps réel → 1s
-    if model_exists() or is_training_finished():
+    if model_exists():
         return REFRESH_REALTIME_MS
     return REFRESH_TRAINING_MS
 
@@ -323,8 +310,8 @@ if __name__ == "__main__":
         if acq_status != "completed":
             render_training_mode()
         
-        # 3. Si acquisition finie, on regarde si le training est fini OU si modèle existe
-        elif is_training_finished() or model_exists():
+        # 3. Si acquisition finie, on regarde si le modèle est prêt
+        elif model_exists():
             render_realtime_mode()
             
         # 4. Sinon (acquisition finie mais training pas fini), on reste en Training View

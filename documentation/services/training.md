@@ -31,7 +31,8 @@ profil Compose `training`.
 | Mixed precision | `torch.amp.autocast("cuda")` + `torch.cuda.amp.GradScaler()` |
 
 La sauvegarde ne conserve que le **meilleur modèle** selon la précision de validation
-(`best_acc`).
+(`best_acc`). Il est écrit dans un fichier `.partiel`, puis publié à la fin de l'entraînement :
+l'inférence et le tableau de bord ne voient jamais un modèle inachevé.
 
 ## Data augmentation
 
