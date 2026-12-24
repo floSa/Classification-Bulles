@@ -10,7 +10,6 @@ COPY services/extraction/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY services/extraction/*.py ./
-COPY services/extraction/*.md ./
 
 # Le PYTHONPATH inclut /app pour importer common
 ENV PYTHONPATH=/app

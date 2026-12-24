@@ -10,7 +10,6 @@ COPY services/transformation/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY services/transformation/*.py ./
-COPY services/transformation/*.md ./
 
 # Le PYTHONPATH inclut /app pour importer common
 ENV PYTHONPATH=/app

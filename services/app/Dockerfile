@@ -10,7 +10,6 @@ COPY services/app/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY services/app/*.py ./
-COPY services/app/*.md ./
 
 # Le PYTHONPATH inclut /app pour importer common
 ENV PYTHONPATH=/app

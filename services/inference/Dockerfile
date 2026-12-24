@@ -11,7 +11,6 @@ COPY services/inference/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY services/inference/*.py ./
-COPY services/inference/*.md ./
 
 # Le PYTHONPATH inclut /app pour importer common
 ENV PYTHONPATH=/app

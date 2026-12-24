@@ -11,7 +11,6 @@ COPY services/training/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY services/training/*.py ./
-COPY services/training/*.md ./
 
 # Le PYTHONPATH inclut /app pour importer common
 ENV PYTHONPATH=/app
