@@ -14,21 +14,21 @@ progression de la génération de données et prédictions du modèle comparées
 | `Dockerfile` | `python:3.12-slim` + package `common` |
 | `requirements.txt` | `streamlit`, `streamlit-autorefresh`, `pandas`, `psycopg2-binary`, `pymongo`, `minio`, `Pillow`, `python-dotenv`, `requests` |
 
-Imports partagés : `common.config` (`MongoConfig`, `MinIOConfig`).
+Imports partagés : `common.config` (`MongoConfig`, `MinIOConfig`, `MODEL_FILENAME`).
 
 ## Composants de l'interface
 
-- **Pendant la génération et l'entraînement** : deux barres de progression, lues dans les
-  fichiers JSON de `models/`.
+- **Tant qu'il n'y a pas de modèle** (génération, entraînement, ou entraînement jamais lancé) :
+  deux barres de progression, lues dans les fichiers JSON de `models/`, rafraîchies toutes les 2 s.
 - **Ensuite** : signal, FFT et spectrogramme de la dernière bulle, label réel, prédiction et
   taux estimé sur l'enregistrement en cours, avec sa marge d'erreur. Sans référence propre pour la
   conduite, la page l'écrit.
-  La page se rafraîchit toutes les secondes.
+  La page se rafraîchit alors toutes les secondes.
 
 ## Flux de données
 
-- **Entrée** : MongoDB (signal des bulles, prédictions), MinIO
-  (spectrogrammes) ; API Inference pour les bulles non encore prédites.
+- **Entrée** : MongoDB (dernière bulle), MinIO (spectrogramme), et l'API Inference pour la
+  prédiction, toujours demandée à elle (elle garde ses réponses).
 - **Sortie** : interface web (aucune écriture en base).
 
 ## Lancement
