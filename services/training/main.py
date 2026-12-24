@@ -376,7 +376,7 @@ def main():
     # 1. Vérifier si un modèle existe déjà
     if check_model_exists():
         logger.info(f"✅ Un modèle existe déjà ({MODEL_FILENAME}).")
-        logger.info("Le service passe en mode attente. Relancez manuellement pour forcer le ré-entraînement.")
+        logger.info("Le service passe en mode attente. Pour réentraîner : supprimer le modèle dans models/, puis relancer ce service.")
         while True:
             time.sleep(3600)
     
