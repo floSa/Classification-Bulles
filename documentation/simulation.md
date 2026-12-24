@@ -14,7 +14,7 @@ deviennent plus petites, donc plus aiguës.
 **Cette scène est une hypothèse.** Elle a été retenue parce qu'elle colle à l'ancien simulateur,
 seule trace des données d'origine : des bulles isolées, environ deux par seconde, dont la
 fréquence montait de 31 % et la cadence de 114 % entre 0 et 80 % de bouchage. Un orifice bouché
-à 80 % donne par le calcul 31 % et 124 %. Ce rapprochement n'est pas une preuve.
+à 80 % (trou resté rond, débit imposé) donne par le calcul 31 % et 124 %. Ce rapprochement n'est pas une preuve.
 
 L'autre scène possible, de l'eau chargée de bulles qui traverse un rétrécissement, donnerait
 des centaines de bulles à la fois : le découpage du projet, une bulle par image, n'aurait plus
@@ -26,7 +26,7 @@ de sens.
 |---|---|---|
 | Bouchage vers orifice | diamètre = diamètre propre × (section libre)^e, e entre 0,35 et 0,5 | **Hypothèse.** 0,5 : le trou reste rond. Moins : dépôt irrégulier, contour plus long |
 | Orifice vers volume | V = π × diamètre × tension / (masse volumique × g), loi de Tate | **Établi** à faible débit [1] [2], avec une erreur connue (voir Limites) |
-| Volume vers fréquence | f = √(3 γ P / ρ) / (2 π R), soit f × R = 3,26 m/s à 1 atm | **Établi** : Minnaert, 1933 [3] |
+| Volume vers fréquence | f = √(3 γ P / ρ) / (2 π R), soit f × R = 3,29 m/s à 1 atm | **Établi** : Minnaert, 1933 [3] |
 | Fréquence vers durée | amortissement = 0,043 f + 0,0014 f^1,5 par seconde | **Établi** en théorie [4]. Multiplié par 1 à 2 : l'amortissement mesuré va jusqu'au double [3] |
 | Taille vers volume sonore | amplitude proportionnelle à P × R | **Établi** si l'excitation relative est constante [3] ; cette constance est une hypothèse de l'article |
 | Bouchage vers débit | débit × (section libre)^m, m entre 0 et 1 | **Hypothèse.** 0 : débit imposé. 1 : débit proportionnel à la section |
@@ -35,10 +35,12 @@ de sens.
 Longuet-Higgins, Kerman et Lunde ont vérifié en laboratoire l'essentiel de cette chaîne : à
 faible débit, le diamètre de la buse fixe la fréquence du son [1].
 
-## Ce qui change d'un enregistrement à l'autre
+## Ce qui est tiré au hasard
 
 Un enregistrement dure 20 s, avec un seul bouchage et une seule installation. L'installation est
 tirée par `tirer_installation`, qui **ne reçoit pas le bouchage** : elle ne peut pas le trahir.
+Elle est tirée pour chaque nouvelle conduite ; d'une écoute à l'autre de la même conduite, seuls
+changent la tension de surface, le débit, le gain et le bruit (voir « Comparer à la conduite propre »).
 
 | Grandeur | Plage | Pourquoi cette plage |
 |---|---|---|
