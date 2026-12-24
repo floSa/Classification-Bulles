@@ -80,7 +80,7 @@ flowchart LR
 - Linux / WSL2 (Ubuntu recommandé), et un accès Internet au premier lancement (images, poids du modèle).
 - Docker et Docker Compose. Sous WSL2 : [Docker Desktop](https://www.docker.com/products/docker-desktop/) avec l'intégration WSL2.
 - 4 Go+ de RAM alloués à Docker.
-- GPU NVIDIA + CUDA pour Training/Inference. Sans GPU, ces deux conteneurs ne démarrent pas ; le reste fonctionne, sans prédictions. Sous WSL2 : [drivers NVIDIA pour WSL](https://developer.nvidia.com/cuda/wsl) ; sous Linux, le NVIDIA Container Toolkit. L'image PyTorch pèse environ 7 Go.
+- GPU NVIDIA + CUDA pour Training/Inference. Sans lui, voir plus bas. Sous WSL2 : [drivers NVIDIA pour WSL](https://developer.nvidia.com/cuda/wsl) ; sous Linux, le NVIDIA Container Toolkit. L'image PyTorch pèse environ 7 Go.
 
 **Lancement**
 
