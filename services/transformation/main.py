@@ -59,13 +59,18 @@ def main():
                     
                     # 4. Upload vers MinIO (avec gestion backpressure)
                     file_length = image_stream.getbuffer().nbytes
-                    upload_to_minio(
-                        minio_client,
-                        MinIOConfig.BUCKET,
-                        object_name,
-                        image_stream,
-                        file_length
-                    )
+                    try:
+                        upload_to_minio(
+                            minio_client,
+                            MinIOConfig.BUCKET,
+                            object_name,
+                            image_stream,
+                            file_length
+                        )
+                    except Exception as e:
+                        # Panne du stockage, pas de la bulle : elle reste à traiter
+                        logger.error(f"Stockage indisponible, reprise au prochain tour: {e}")
+                        break
                     
                     # 5. Calcul de la FFT pour stockage
                     fft_data = compute_fft_for_storage(raw_audio, fs)
