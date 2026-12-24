@@ -27,11 +27,12 @@ recharge le modèle à chaud quand Training en produit un nouveau. Service **GPU
 appel, elle est relue telle quelle, ou recalculée si le modèle a changé. Le dashboard passe
 toujours par l'API.
 
-Une bulle produite par un autre simulateur que celui du modèle est refusée (code **409**).
+Refus : **400** (identifiant invalide, ou spectrogramme pas encore prêt), **404** (bulle inconnue),
+**409** (bulle d'un autre simulateur que celui du modèle), **503** (pas encore de modèle).
 
 La réponse contient la classe, mais aussi `rate`, le taux moyen selon les probabilités, et
-`recording_rate`, ce taux moyenné sur les `recording_bubbles` bulles déjà prédites du même
-enregistrement.
+`recording_rate`, ce taux moyenné sur les `recording_bubbles` bulles du même enregistrement déjà
+prédites au moment du calcul (la valeur est gardée avec la prédiction).
 
 ### Estimation par conduite
 
@@ -48,9 +49,9 @@ la référence ou des bulles peuvent arriver après la première prédiction.
 
 ## Rechargement à chaud
 
-Un watcher surveille le `mtime` de `models/bubble_classifier_physique.pth` (intervalle
-`MODEL_WATCH_INTERVAL_S`) et recharge le modèle sans redémarrer le conteneur — utile quand
-Inference démarre avant la fin du Training.
+Un watcher surveille toutes les 5 s le `mtime` de `models/bubble_classifier_physique.pth` (ou
+`bubble_classifier.pth` avec `SIMULATEUR=ancien`) et recharge le modèle sans redémarrer le
+conteneur — utile quand Inference démarre avant la fin du Training.
 
 ## Flux de données
 
