@@ -43,7 +43,7 @@ NUM_CLASSES = len(LABEL_TO_INDEX)
 # =============================================================================
 
 # Seuils minimum pour l'entraînement
-MIN_SPECTROGRAMS = 50  # Nombre minimum de spectrogrammes traités
+MIN_SPECTROGRAMS = 500  # Plancher : environ 3 cycles des 5 niveaux de bouchage en temps réel
 WAIT_INTERVAL = 10     # Secondes entre les vérifications
 
 
@@ -141,7 +141,8 @@ def wait_for_data_generation():
 
     # Etape 2 : Attente fin Transformation (Spectrogrammes)
     # On tolère une petite marge d'erreur (ex: 95% des données) car il peut y avoir des pertes (bout de signal coupé)
-    target_spectrograms = int(total_generated * 0.95) 
+    # Plancher : après un redémarrage, l'acquisition n'annonce plus qu'un chunk au total
+    target_spectrograms = max(MIN_SPECTROGRAMS, int(total_generated * 0.95))
     
     logger.info(f"⏳ Phase 2 : Attente de la Transformation ({target_spectrograms} spectrogrammes requis)...")
     
@@ -150,7 +151,7 @@ def wait_for_data_generation():
         
         update_training_progress(
             status="waiting_data", 
-            message=f"Transformation en cours : {count}/{target_spectrograms} spectrogrammes (Cible atteinte à 95%)"
+            message=f"Transformation en cours : {count}/{target_spectrograms} spectrogrammes"
         )
         
         if count >= target_spectrograms:

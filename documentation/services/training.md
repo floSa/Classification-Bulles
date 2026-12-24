@@ -44,8 +44,10 @@ attend 3 canaux) puis normalisé aux statistiques ImageNet. Le flip horizontal a
 
 ## Comportement
 
-Au démarrage : si un modèle existe déjà, le service passe en veille ; sinon il entraîne
-puis se met en veille.
+Au démarrage : si un modèle existe déjà, le service passe en veille ; sinon il attend la fin
+de l'acquisition puis assez de spectrogrammes (95 % du nombre de chunks de l'historique,
+500 au minimum), entraîne, et se met en veille. L'extraction ne lit que le flux temps réel, pas
+l'historique : comptez environ 35 minutes d'attente au premier lancement (1,6 bulle par seconde).
 
 ## Lancement
 
