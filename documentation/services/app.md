@@ -21,7 +21,8 @@ Imports partagés : `common.config` (`MongoConfig`, `MinIOConfig`).
 - **Pendant la génération et l'entraînement** : deux barres de progression, lues dans les
   fichiers JSON de `models/`.
 - **Ensuite** : signal, FFT et spectrogramme de la dernière bulle, label réel, prédiction et
-  taux estimé sur l'enregistrement en cours.
+  taux estimé sur l'enregistrement en cours, avec sa marge d'erreur. Sans référence propre pour la
+  conduite, la page l'écrit.
   La page se rafraîchit toutes les secondes.
 
 ## Flux de données

@@ -21,12 +21,15 @@ dernière mesure enregistrée.
 
 Imports partagés : `common.config` (`SAMPLE_RATE`, `DECIMATE_FACTOR`, `CHUNK_DURATION`,
 `CLOGGING_LEVELS`, `RECORDING_DURATION`, `LABEL_NOISE_RATE`), `common.signal_processing`
-(`enregistrement`, `lignes_audio`, `insert_batch`), `common.db_connections`.
+(`programme`, `enregistrement`, `lignes_audio`, `insert_batch`), `common.db_connections`.
 
 ## Modèle de signal
 
 Un **enregistrement** dure 20 s (`RECORDING_DURATION`) : un seul niveau de bouchage et une seule
-installation. Les niveaux se suivent à tour de rôle, dans l'historique comme en temps réel.
+conduite. Chaque **conduite** est d'abord écoutée propre, c'est sa **référence**, puis à chaque niveau
+dans le désordre, soit six enregistrements (2 min). Entre deux écoutes, l'eau, la température, le
+débit, le gain et le bruit changent. L'ancien simulateur n'a ni conduite ni référence : ses niveaux se
+suivent à tour de rôle.
 Le simulateur est choisi par `SIMULATEUR` :
 
 - `physique` (défaut) : une sortie de gaz qui se bouche, voir [simulation.md](../simulation.md) ;
@@ -39,7 +42,8 @@ Le simulateur est choisi par `SIMULATEUR` :
 ## Flux de données
 
 - **Entrée** : constantes de `common.config`.
-- **Sortie** : table `audio_data` de TimescaleDB — colonnes `(time, amplitude, label, recording)`.
+- **Sortie** : table `audio_data` de TimescaleDB — colonnes `(time, amplitude, label, recording)` — et table
+  `recordings (recording, simulateur, conduite, reference)`.
 
 ## Variables d'environnement
 

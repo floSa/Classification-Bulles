@@ -35,7 +35,7 @@ bulle garde `processed=false` et repart à son retour.
 - **Entrée** : documents `bubbles` avec `processed=false` (MongoDB).
 - **Sortie** : PNG dans le bucket `spectrograms` (MinIO), partitionné `AAAA/MM/JJ/bubble_<id>.png` ;
   document MongoDB enrichi (`processed=true`, `s3_bucket`, `s3_key`, `s3_url`, `processed_at`,
-  `spectro_stats`).
+  `spectro_stats`, `fft_data`, et `frequence`, la fréquence dominante de la bulle).
 
 ## Lancement
 

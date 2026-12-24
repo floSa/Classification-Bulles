@@ -44,8 +44,8 @@ trou dans l'audio (base ou acquisition coupée), il reprend à la première mesu
 
 ## Flux de données
 
-- **Entrée** : table `audio_data` (TimescaleDB).
-- **Sortie** : collection `bubbles` (MongoDB) — `timestamp`, `label`, `recording`, `simulateur`, `amplitude_max`,
+- **Entrée** : tables `audio_data` et `recordings` (TimescaleDB).
+- **Sortie** : collection `bubbles` (MongoDB) — `timestamp`, `label`, `recording`, `simulateur`, `conduite`, `reference`, `amplitude_max`,
   `duration_sec`, `sample_rate`, `raw_audio`, `processed=false`.
 
 ## Lancement

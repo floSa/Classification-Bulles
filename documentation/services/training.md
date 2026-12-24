@@ -12,7 +12,8 @@ profil Compose `training`.
 |---|---|
 | `main.py` | Boucle d'entraînement PyTorch (AMP, sauvegarde du meilleur modèle) |
 | `utils.py` | `BubbleDataset` (chargement des images depuis MinIO), `get_transforms()`, `MODEL_FILENAME` |
-| `decoupage.py` | `split_by_recording()` : aucun enregistrement des deux côtés |
+| `decoupage.py` | `split_by_recording()` : aucune conduite des deux côtés |
+| `ecart_conduite.py` | Modèle d'écart à la conduite propre, et sa marge d'erreur |
 | `poids.py` | `attendre_poids()` : téléchargement des poids, avec délai et nouvel essai |
 | `Dockerfile` | `pytorch/pytorch:2.1.0-cuda12.1-cudnn8-runtime` |
 | `requirements.txt` | `torch==2.1.0`, `torchvision==0.16.0`, `psycopg2-binary`, `pymongo`, `minio`, `Pillow`, `numpy`, `python-dotenv` |
@@ -26,7 +27,7 @@ profil Compose `training`.
 | `BATCH_SIZE` | 32 |
 | `EPOCHS` | 10 |
 | `LEARNING_RATE` | 0,001 (Adam) |
-| `VAL_SPLIT` | 0,2 des **enregistrements** de chaque niveau (`decoupage.py`), jamais des bulles isolées |
+| `VAL_SPLIT` | 0,2 des **conduites** (`decoupage.py`), jamais des enregistrements isolés |
 | Loss | CrossEntropyLoss |
 | Mixed precision | `torch.amp.autocast("cuda")` + `torch.cuda.amp.GradScaler()` |
 
@@ -44,6 +45,8 @@ attend 3 canaux) puis normalisé aux statistiques ImageNet. Le flip horizontal a
 
 - **Entrée** : métadonnées MongoDB (`bubbles`) → images depuis MinIO.
 - **Sortie** : `models/bubble_classifier_physique.pth`, ou `bubble_classifier.pth` avec `SIMULATEUR=ancien` (volume `./models`).
+- À côté, un fichier `.json` du même nom : le modèle d'écart et les marges d'erreur, avec et sans référence.
+  Il faut au moins 5 conduites entendues à chaque niveau, sinon l'estimation reste sans référence.
 
 ## Comportement
 

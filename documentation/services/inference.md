@@ -11,6 +11,7 @@ recharge le modèle à chaud quand Training en produit un nouveau. Service **GPU
 | Fichier | Rôle |
 |---|---|
 | `main.py` | Application FastAPI, watcher de modèle |
+| `conduite.py` | Estimation par comparaison avec la conduite propre |
 | `utils.py` | `load_model()`, `preprocess_image()` |
 | `Dockerfile` | `pytorch/pytorch:2.1.0-cuda12.1-cudnn8-runtime` ; `uvicorn main:app --host 0.0.0.0 --port 8000` |
 | `requirements.txt` | `fastapi`, `uvicorn[standard]`, `torch==2.1.0`, `torchvision==0.16.0`, `pymongo`, `minio`, `Pillow`, `numpy`, `python-dotenv`, `psycopg2-binary` |
@@ -31,6 +32,19 @@ Une bulle produite par un autre simulateur que celui du modèle est refusée (co
 La réponse contient la classe, mais aussi `rate`, le taux moyen selon les probabilités, et
 `recording_rate`, ce taux moyenné sur les `recording_bubbles` bulles déjà prédites du même
 enregistrement.
+
+### Estimation par conduite
+
+| Champ | Contenu |
+|---|---|
+| `pipe` | Identifiant de la conduite |
+| `pipe_rate` | Taux de bouchage estimé pour l'enregistrement |
+| `margin` | Erreur moyenne, en points, sur des conduites jamais apprises |
+| `method` | `ecart` : comparé à la conduite propre. `sans_reference` : réseau d'images seul. `reference` : écoute de référence, rien à estimer |
+| `note` | La même chose en clair |
+
+Il faut 5 bulles dans la référence et 5 dans l'enregistrement. Le calcul est refait à chaque appel :
+la référence ou des bulles peuvent arriver après la première prédiction.
 
 ## Rechargement à chaud
 

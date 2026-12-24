@@ -153,8 +153,11 @@ classification_bubbles/
 
 L'audio est simulé : du gaz sort bulle par bulle d'un orifice qui se bouche. Le bouchage change la
 taille des bulles et le débit ; la fréquence, le volume et la cadence en découlent. Le bruit de
-fond, le gain du capteur, la conduite, la pression et la température sont tirés au hasard à chaque
-enregistrement de 20 s, sans lien avec le bouchage.
+fond, le gain du capteur, la conduite, la pression et la température sont tirés au hasard, sans lien
+avec le bouchage.
+
+Chaque conduite est d'abord écoutée propre : c'est sa référence. Le bouchage est ensuite estimé par
+l'écart de fréquence avec elle. Sans référence, l'application le dit et donne une estimation moins sûre.
 
 Formules, sources, hypothèses et résultats : [documentation/simulation.md](documentation/simulation.md).
 Le premier simulateur reste disponible avec `SIMULATEUR=ancien`.

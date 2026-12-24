@@ -25,7 +25,8 @@ CREATE TABLE audio_data (
 );
 ```
 
-La table `recordings (recording, simulateur)` note quel simulateur a produit chaque enregistrement.
+La table `recordings (recording, simulateur, conduite, reference)` note d'où vient chaque enregistrement :
+quel simulateur, quelle conduite, et si la conduite était propre (`reference`).
 
 ### Politique de Rétention
 ```sql
