@@ -18,9 +18,10 @@ from torchvision import models
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from common.config import LABEL_TO_INDEX, MODEL_FILENAME, simulateur_filter
+from common.config import INDEX_TO_LABEL, LABEL_TO_INDEX, MODEL_FILENAME, REFERENCE_FILENAME, simulateur_filter
 from common.db_connections import get_timescale_connection, get_mongo_collection
 from decoupage import split_by_recording
+from ecart_conduite import apprendre_ecarts
 from poids import attendre_poids
 from utils import BubbleDataset, get_transforms, MODELS_DIR
 
@@ -295,6 +296,8 @@ def train_model():
             torch.save(model.state_dict(), partial_path)
             logger.info(f"💾 Modèle retenu (Meilleur Val Acc: {best_acc:.4f})")
 
+    model.load_state_dict(torch.load(partial_path))
+    ecrire_references(marge_par_enregistrement(model, val_loader, [full_dataset.samples[i] for i in val_idx], device))
     os.replace(partial_path, model_path)
     logger.info(f"✅ Modèle publié : {model_path}")
 
@@ -312,6 +315,39 @@ def train_model():
     
     logger.info("🏁 Entraînement terminé.")
     return True
+
+
+def marge_par_enregistrement(model, loader, samples, device) -> float:
+    """Erreur moyenne, en points, du taux moyenné sur chaque enregistrement (sans référence)."""
+    niveaux = torch.tensor([float(INDEX_TO_LABEL[i]) for i in range(NUM_CLASSES)], device=device)
+    model.eval()
+    taux = []
+    with torch.no_grad():
+        for inputs, _ in loader:
+            taux += (torch.softmax(model(inputs.to(device)).float(), dim=1) @ niveaux).tolist()
+    groupes = {}
+    for i, (s, t) in enumerate(zip(samples, taux)):
+        rec = s.get("recording")
+        groupes.setdefault(i if rec is None else ("rec", rec), []).append((t, s["label"]))
+    erreurs = [abs(sum(t for t, _ in g) / len(g) - g[0][1]) for g in groupes.values()]
+    return sum(erreurs) / len(erreurs)
+
+
+def ecrire_references(marge_sans_reference: float):
+    """Apprend le modèle d'écart à la conduite propre et l'écrit avec les deux marges d'erreur."""
+    bulles = list(get_mongo_collection().find(
+        {"conduite": {"$ne": None}, "frequence": {"$exists": True}, "label": {"$exists": True}, **simulateur_filter()},
+        {"_id": 0, "conduite": 1, "recording": 1, "reference": 1, "frequence": 1, "label": 1}))
+    ecarts = apprendre_ecarts(bulles, VAL_SPLIT)
+    if ecarts:
+        logger.info(f"📏 Avec référence : {ecarts['conduites']} conduites, erreur moyenne {ecarts['marge']:.1f} points")
+    else:
+        logger.warning("⚠️ Trop peu de conduites avec référence : estimation sans référence seulement.")
+    logger.info(f"📏 Sans référence : erreur moyenne {marge_sans_reference:.1f} points")
+    chemin = os.path.join(MODELS_DIR, REFERENCE_FILENAME)
+    with open(chemin + ".partiel", "w") as f:
+        json.dump({"ecarts": ecarts, "marge_sans_reference": marge_sans_reference}, f)
+    os.replace(chemin + ".partiel", chemin)
 
 
 def evaluate(model, loader, device):

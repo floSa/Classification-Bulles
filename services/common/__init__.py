@@ -17,6 +17,7 @@ from .config import (
     INDEX_TO_LABEL,
     LABEL_NOISE_RATE,
     MODEL_FILENAME,
+    REFERENCE_FILENAME,
     SIMULATEUR,
     simulateur_filter,
     TimescaleConfig,

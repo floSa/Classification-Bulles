@@ -1,5 +1,6 @@
 # Le modèle ne doit apparaître qu'une fois l'entraînement fini (à lancer dans l'image training)
 import importlib.util
+import json
 import os
 import sys
 
@@ -35,6 +36,7 @@ def entrainement(tmp_path, monkeypatch):
     monkeypatch.setattr(m, "BubbleDataset", FauxJeu)
     monkeypatch.setattr(m, "EPOCHS", 2)
     monkeypatch.setattr(m, "MODELS_DIR", str(tmp_path))
+    monkeypatch.setattr(m, "get_mongo_collection", lambda: type("Vide", (), {"find": lambda *_: []})())
     monkeypatch.setattr(m, "PROGRESS_FILE", str(tmp_path / "progression.json"))
     return m
 
@@ -48,6 +50,8 @@ def test_modele_publie_seulement_a_la_fin(entrainement, monkeypatch, tmp_path):
 
     assert entrainement.train_model()
     assert vus == [False, False]
+    marges = json.loads((tmp_path / entrainement.REFERENCE_FILENAME).read_text())
+    assert marges["ecarts"] is None and 0 <= marges["marge_sans_reference"] <= 80
     assert final.exists() and not list(tmp_path.glob("*.partiel"))
 
 

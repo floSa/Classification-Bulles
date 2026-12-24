@@ -49,9 +49,10 @@ class BubbleDataset(Dataset):
             "processed": True, 
             "label": {"$exists": True}, 
             "s3_key": {"$exists": True},
+            "reference": {"$ne": True},  # bouchage connu : sert de comparaison, pas d'exemple
             **simulateur_filter(),
         }
-        self.samples = list(self.col.find(query, {"_id": 0, "s3_key": 1, "label": 1, "recording": 1, "timestamp": 1}))
+        self.samples = list(self.col.find(query, {"_id": 0, "s3_key": 1, "label": 1, "recording": 1, "conduite": 1, "timestamp": 1}))
         
         self.logger.info(f"📊 Dataset chargé : {len(self.samples)} échantillons.")
 

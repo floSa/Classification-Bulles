@@ -30,3 +30,10 @@ def test_validation_jamais_vide_avec_peu_d_enregistrements():
     samples = [{"label": 20 * (r % 5), "recording": r} for r in range(10)]
     train, val = split_by_recording(samples, 0.2)
     assert len(train) == len(val) == 5
+
+
+def test_une_conduite_reste_d_un_seul_cote():
+    samples = [{"label": 20 * n, "recording": 10 * c + n, "conduite": c} for c in range(20) for n in range(5)]
+    train, val = split_by_recording(samples, 0.2)
+    assert len({samples[i]["conduite"] for i in val}) == 4
+    assert not {samples[i]["conduite"] for i in train} & {samples[i]["conduite"] for i in val}

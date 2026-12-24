@@ -91,6 +91,9 @@ if SIMULATEUR not in ("physique", "ancien"):
 # Un fichier de modèle par simulateur : celui de l'autre n'est ni relu, ni écrasé
 MODEL_FILENAME = "bubble_classifier.pth" if SIMULATEUR == "ancien" else f"bubble_classifier_{SIMULATEUR}.pth"
 
+# À côté : modèle d'écart à la conduite propre, et marges d'erreur
+REFERENCE_FILENAME = MODEL_FILENAME.replace(".pth", ".json")
+
 
 def simulateur_filter() -> dict:
     """Filtre MongoDB : bulles du simulateur choisi. Sans mention, une bulle vient de l'ancien."""
