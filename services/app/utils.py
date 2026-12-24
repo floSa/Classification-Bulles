@@ -27,14 +27,10 @@ logging.basicConfig(
 
 @st.cache_resource
 def get_mongo_client():
-    """Connecteur persistant MongoDB."""
-    try:
-        client = MongoClient(MongoConfig.get_uri(), serverSelectionTimeoutMS=2000)
-        client.server_info()  # Test de connexion
-        return client
-    except Exception as e:
-        st.sidebar.error(f"❌ MongoDB: {e}")
-        return None
+    """Connecteur persistant MongoDB (un échec lève une erreur : un None resterait en cache)."""
+    client = MongoClient(MongoConfig.get_uri(), serverSelectionTimeoutMS=2000)
+    client.server_info()  # Test de connexion
+    return client
 
 
 @st.cache_resource
