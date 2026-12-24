@@ -11,7 +11,7 @@ dans MongoDB.
 | Fichier | Rôle |
 |---|---|
 | `main.py` | Pipeline complet : lecture batch, détection de pics, découpage, insertion |
-| `Dockerfile` | `python:3.10-slim` + package `common` |
+| `Dockerfile` | `python:3.12-slim` + package `common` |
 | `requirements.txt` | `psycopg2-binary`, `numpy`, `scipy`, `pymongo`, `minio`, `python-dotenv` |
 
 Imports partagés : `common.config` (`SAMPLE_RATE`, `DECIMATE_FACTOR`, `MongoConfig`),

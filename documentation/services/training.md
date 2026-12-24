@@ -13,7 +13,7 @@ profil Compose `training`.
 | `main.py` | Boucle d'entraînement PyTorch (AMP, sauvegarde du meilleur modèle) |
 | `utils.py` | `BubbleDataset` (chargement des images depuis MinIO), `get_transforms()`, `MODEL_FILENAME` |
 | `Dockerfile` | `pytorch/pytorch:2.1.0-cuda12.1-cudnn8-runtime` |
-| `requirements.txt` | `torch>=2.0.0`, `torchvision>=0.15.0`, `psycopg2-binary`, `pymongo`, `minio`, `Pillow`, `numpy`, `python-dotenv` |
+| `requirements.txt` | `torch==2.1.0`, `torchvision==0.16.0`, `psycopg2-binary`, `pymongo`, `minio`, `Pillow`, `numpy`, `python-dotenv` |
 
 ## Modèle et hyperparamètres (valeurs lues dans `main.py`)
 
@@ -26,14 +26,14 @@ profil Compose `training`.
 | `LEARNING_RATE` | 0,001 (Adam) |
 | `VAL_SPLIT` | 0,2 |
 | Loss | CrossEntropyLoss |
-| Mixed precision | `torch.amp.autocast("cuda")` + `torch.amp.GradScaler("cuda")` |
+| Mixed precision | `torch.amp.autocast("cuda")` + `torch.cuda.amp.GradScaler()` |
 
 La sauvegarde ne conserve que le **meilleur modèle** selon la précision de validation
 (`best_acc`).
 
 ## Data augmentation
 
-Voir `utils.py` (`get_transforms`). Le spectrogramme N&B est converti en RGB (MobileNet
+Voir `utils.py` (`get_transforms`). `RandomErasing` ne s'applique qu'à l'entraînement, pas à la validation. Le spectrogramme N&B est converti en RGB (MobileNet
 attend 3 canaux) puis normalisé aux statistiques ImageNet. Le flip horizontal a été retiré
 (il inverserait le temps du signal — voir [audit.md](../../audit.md)).
 

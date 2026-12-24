@@ -22,7 +22,7 @@
 *   **Solution**: Watcher asynchrone qui surveille le `mtime` du `.pth` toutes les 5 s et recharge à chaud.
 
 ### 4. Bugs PyTorch / data augmentation
-*   `torch.cuda.amp.GradScaler()` / `torch.cuda.amp.autocast()` → API non-deprecated `torch.amp.GradScaler("cuda")` / `torch.amp.autocast("cuda")`.
+*   `torch.cuda.amp.GradScaler()` / `torch.cuda.amp.autocast()` → `torch.amp.autocast("cuda")`. `GradScaler` reste celui de `torch.cuda.amp` : `torch.amp.GradScaler` n'existe pas dans PyTorch 2.1.
 *   Suppression de `RandomHorizontalFlip` sur les spectrogrammes : flip horizontal = inverser le temps, ce qui transforme une attaque exponentielle en queue exponentielle (signal physiquement impossible).
 *   `BubbleDataset.__getitem__` retournait silencieusement `(zeros, label=0)` en cas d'erreur S3, polluant le training. Remplacé par un skip vers l'échantillon suivant.
 
@@ -106,7 +106,6 @@ flowchart TB
     INF -->|"write predictions"| MG
     MG -->|"read events + preds"| APP
     MO -->|"display spectro"| APP
-    TS -->|"live signal"| APP
 ```
 
 ### Stack Technologique
@@ -114,12 +113,12 @@ flowchart TB
 | Couche | Technologie | Version |
 |--------|-------------|---------|
 | **Séries Temporelles** | TimescaleDB | latest-pg14 |
-| **Document Store** | MongoDB | latest |
-| **Object Storage** | MinIO | latest |
+| **Document Store** | MongoDB | 8 |
+| **Object Storage** | Silo (suite de MinIO) | 2026-08-06 |
 | **ML Framework** | PyTorch | 2.1.0 + CUDA 12.1 |
 | **API Inference** | FastAPI | via uvicorn |
-| **Dashboard** | Streamlit | latest |
-| **Orchestration** | Docker Compose | 3.8 |
+| **Dashboard** | Streamlit | 1.69 |
+| **Orchestration** | Docker Compose | sans clé `version` |
 
 ---
 
@@ -177,7 +176,7 @@ Centralise le code partagé entre tous les services.
 **Fonctionnalités** :
 - Entraînement MobileNetV2 sur GPU CUDA
 - Image Docker `pytorch/pytorch:2.1.0-cuda12.1-cudnn8-runtime`
-- API PyTorch 2.x (`torch.amp.autocast("cuda")`, `GradScaler("cuda")`)
+- API PyTorch 2.x (`torch.amp.autocast("cuda")`)
 - Dataset personnalisé `BubbleDataset` avec transforms
 
 ---
@@ -195,7 +194,7 @@ API REST pour les prédictions en temps réel.
 
 **Fonctionnalités** :
 - Chargement du modèle au démarrage
-- Background polling MongoDB pour inférence automatique
+- Prédiction à la demande, mise en cache dans MongoDB
 - Support GPU CUDA
 
 ---
@@ -205,7 +204,7 @@ API REST pour les prédictions en temps réel.
 **Fichiers** : `main.py`, `utils.py`, `Dockerfile`, `requirements.txt`
 
 **Fonctionnalités** :
-- Visualisation du signal audio en temps réel
+- Signal et FFT de la dernière bulle détectée
 - Affichage des spectrogrammes depuis MinIO
 - Prédictions avec comparaison ground truth (vert/rouge)
 
@@ -217,7 +216,7 @@ API REST pour les prédictions en temps réel.
 |----------|------|
 | **Duplication** | ❌ Aucune |
 | **Package partagé** | ✅ `common/` |
-| **Tests unitaires** | ✅ 9 tests |
+| **Tests unitaires** | ✅ 12 tests |
 | **Services ML** | ✅ Fonctionnels |
 | **API REST** | ✅ FastAPI |
 
@@ -227,7 +226,7 @@ API REST pour les prédictions en temps réel.
 
 1. **Package Common** : Code centralisé, maintenance simplifiée
 2. **API Inference** : FastAPI + watcher de modèle + cache MongoDB des prédictions
-3. **GPU Support** : Training et Inference optimisés CUDA (API `torch.amp` 2.x)
+3. **GPU Support** : Training et Inference optimisés CUDA
 4. **Backpressure** : Retry exponentiel sur MinIO
 5. **Tests** : Couverture des fonctions critiques de signal et de spectrogramme
 6. **Signal physiquement plausible** : distributions stochastiques chevauchantes, bruit rose, harmoniques aléatoires — pas un jouet trivial

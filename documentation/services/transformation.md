@@ -11,7 +11,7 @@ et les envoie sur MinIO. Gère la surcharge de MinIO par un **retry à backoff e
 |---|---|
 | `main.py` | Boucle de traitement des bulles non traitées |
 | `utils.py` | `create_spectrogram_image`, `upload_to_minio`, décorateur `retry_with_backoff`, `compute_fft_for_storage` |
-| `Dockerfile` | `python:3.10-slim` + package `common` |
+| `Dockerfile` | `python:3.12-slim` + package `common` |
 | `requirements.txt` | `psycopg2-binary`, `numpy`, `scipy`, `Pillow`, `pymongo`, `minio`, `python-dotenv` |
 
 Imports partagés : `common.config` (`IMG_SIZE`, `MinIOConfig`), `common.db_connections`.
@@ -27,7 +27,8 @@ Imports partagés : `common.config` (`IMG_SIZE`, `MinIOConfig`), `common.db_conn
 ## Backpressure
 
 `retry_with_backoff(max_attempts=3, initial_delay=1.0, max_delay=10.0)` : délais 1 s → 2 s →
-4 s (plafonné à 10 s) pour absorber une surcharge de MinIO.
+4 s (plafonné à 10 s) pour absorber une surcharge de MinIO. Si le stockage reste en panne, la
+bulle garde `processed=false` et repart à son retour.
 
 ## Flux de données
 

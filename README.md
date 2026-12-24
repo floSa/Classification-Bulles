@@ -2,7 +2,7 @@
 
 **Architecture micro-services pour la détection de bouchage industriel via analyse acoustique en temps réel.**
 
-![Python](https://img.shields.io/badge/Python-3.10-3776AB?logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 ![PyTorch](https://img.shields.io/badge/PyTorch-2.1.0%20CUDA%2012.1-EE4C2C?logo=pytorch&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-inference%20API-009688?logo=fastapi&logoColor=white)
@@ -51,7 +51,6 @@ flowchart LR
   subgraph Visu
     app[Dashboard]
   end
-  ts --> app
   mg --> app
   mo --> app
 ```
@@ -75,7 +74,7 @@ flowchart LR
 - Linux / WSL2 (Ubuntu recommandé).
 - Docker et Docker Compose. Sous WSL2 : [Docker Desktop](https://www.docker.com/products/docker-desktop/) avec l'intégration WSL2.
 - 4 Go+ de RAM alloués à Docker.
-- GPU NVIDIA + CUDA pour Training/Inference (optionnel mais recommandé). Sous WSL2 : [drivers NVIDIA pour WSL](https://developer.nvidia.com/cuda/wsl).
+- GPU NVIDIA + CUDA pour Training/Inference. Sans GPU, ces deux conteneurs ne démarrent pas ; le reste fonctionne, sans prédictions. Sous WSL2 : [drivers NVIDIA pour WSL](https://developer.nvidia.com/cuda/wsl).
 
 **Lancement**
 
@@ -105,7 +104,7 @@ Variables lues dans [.env.example](.env.example). Les identifiants des stores
 | Variable | Défaut | Effet |
 |---|---|---|
 | `LABEL_NOISE_RATE` | `0.0` | Probabilité par chunk de stocker un mauvais label (capteur imparfait). 0.03–0.05 = réaliste. |
-| `FORCE_CLEAN` | `false` | Si `true` au démarrage d'`acquisition`, purge `audio_data` et supprime le modèle. À réserver à un redémarrage à zéro. |
+| `FORCE_CLEAN` | `false` | Si `true`, purge `audio_data` et supprime le modèle, mais seulement si `audio_data` est vide au démarrage : sans effet sur une base déjà remplie. |
 
 ## API / Endpoints
 
@@ -116,13 +115,12 @@ Service `inference` (voir [documentation/services/inference.md](documentation/se
 | `GET` | `/health` | État du service et du modèle |
 | `GET` | `/predict/{bubble_id}` | Prédiction pour une bulle (met en cache le résultat dans MongoDB) |
 
-L'API effectue aussi un polling automatique de MongoDB pour prédire les nouvelles bulles.
+La prédiction se fait à la demande : le dashboard appelle l'API pour la dernière bulle affichée.
 
 ## Tests
 
 ```bash
-pip install -r requirements-dev.txt
-pytest tests/ -v
+uv run --no-project --python 3.12 --with-requirements requirements-dev.txt python -m pytest tests/ -v
 ```
 
 ## Structure du projet
@@ -166,7 +164,7 @@ problème plus réaliste, activer `LABEL_NOISE_RATE=0.03` dans le `.env`.
 ## Détails techniques
 
 - **Package `common`** : code partagé entre services (connexions DB, config, traitement du signal).
-- **Temps réel** : acquisition et extraction traitent par blocs de **1,0 s** ; l'inférence utilise un timeout court et du polling à la demande.
+- **Temps réel** : acquisition et extraction traitent par blocs de **1,0 s** ; l'inférence se fait à la demande, avec un timeout court.
 - **Optimisation** : audio en `float16`, spectrogrammes 224×224, décimation x11.
 - **Rétention** : TimescaleDB configuré avec une politique de 24 h.
 - **GPU** : Training et Inference utilisent CUDA via les images PyTorch officielles.
@@ -183,7 +181,7 @@ services). Une licence non vérifiée avec certitude est marquée « à confirme
 |---|---|---|
 | TimescaleDB (`timescale/timescaledb:latest-pg14`) | Base séries temporelles (audio brut) | Apache 2.0 (core) / Timescale License – TSL (fonctions community) |
 | PostgreSQL 14 (base de TimescaleDB) | Moteur SQL sous-jacent | PostgreSQL License (BSD-like) |
-| MongoDB (`mongo:latest`) | Feature store (métadonnées + prédictions) | SSPL v1 (Server Side Public License) |
+| MongoDB (`mongo:8`) | Feature store (métadonnées + prédictions) | SSPL v1 (Server Side Public License) |
 | Silo, suite de MinIO (`pgsty/silo:RELEASE.2026-08-06T00-00-00Z`) | Data lake objet (spectrogrammes) | GNU AGPL v3 |
 | MinIO Client `mc` (`pgsty/silo:RELEASE.2026-08-06T00-00-00Z`) | Init des buckets | GNU AGPL v3 |
 

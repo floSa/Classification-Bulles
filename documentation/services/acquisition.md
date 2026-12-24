@@ -14,7 +14,7 @@ puis un **flux temps réel** synchronisé sur l'horloge.
 | `main.py` | Orchestrateur : lance `initial_population` puis `realtime_stream` |
 | `initial_population.py` | Remplissage turbo par lots de **50 000** points ; purge conditionnelle (`FORCE_CLEAN`) |
 | `realtime_stream.py` | Génération continue synchronisée sur l'horloge système |
-| `Dockerfile` | `python:3.10-slim` + copie du package `common` |
+| `Dockerfile` | `python:3.12-slim` + copie du package `common` |
 | `requirements.txt` | `psycopg2-binary`, `pymongo`, `minio`, `numpy`, `python-dotenv` |
 
 Imports partagés : `common.config` (`SAMPLE_RATE`, `DECIMATE_FACTOR`, `CHUNK_DURATION`,
@@ -44,7 +44,7 @@ exemple `freq_mean` de **850 Hz** (classe 0) à **1110 Hz** (classe 80).
 | Variable | Rôle | Défaut |
 |---|---|---|
 | `LABEL_NOISE_RATE` | Fraction de chunks au label volontairement faux | `0.0` |
-| `FORCE_CLEAN` | Si `true`, purge `audio_data` et supprime le modèle au démarrage | `false` |
+| `FORCE_CLEAN` | Si `true`, purge `audio_data` et supprime le modèle, mais seulement si `audio_data` est vide au démarrage : sans effet sur une base déjà remplie | `false` |
 | `TIMESCALE_HOST` / `TIMESCALE_PORT` / `TIMESCALE_USER` / `TIMESCALE_PASSWORD` / `TIMESCALE_DB` | Connexion TimescaleDB | voir `.env.example` |
 
 ## Lancement

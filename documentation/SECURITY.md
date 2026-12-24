@@ -39,8 +39,8 @@ Seuls les ports utiles au développement sont mappés sur l'hôte.
 ## Bucket MinIO
 
 Le bucket `spectrograms` est créé par `minio_init` puis passé en **accès anonyme public**
-(`mc anonymous set public`). C'est volontaire pour que le dashboard affiche les images par
-URL directe.
+(`mc anonymous set public`). Le dashboard n'en dépend pas : il lit les images
+avec ses identifiants.
 
 > **Risque** : toute personne ayant accès au port `9000` peut lire les spectrogrammes sans
 > authentification. Acceptable en local ; en production, servir les images via URLs
@@ -48,16 +48,15 @@ URL directe.
 
 ## Dépendances
 
-Les dépendances Python sont déclarées dans les `requirements.txt` par service mais **non
-épinglées** (sauf `torch>=2.0.0` / `torchvision>=0.15.0`). Aucun lockfile ni audit
-automatisé n'est en place.
+Les dépendances Python sont déclarées dans les `requirements.txt` par service et **bornées**
+(`~=` : seuls les correctifs passent). Les dépendances indirectes ne le sont pas. Aucun
+audit automatisé n'est en place.
 
-> **Risque** : builds non reproductibles et absence de veille CVE. Piste : figer les versions
-> et ajouter un audit (`pip-audit`).
+> **Risque** : absence de veille CVE. Piste : ajouter un audit (`pip-audit`).
 
 ## Conteneurs
 
-Les services CPU partent de `python:3.10-slim`, les services ML de l'image officielle
+Les services CPU partent de `python:3.12-slim`, les services ML de l'image officielle
 `pytorch/pytorch:2.1.0-cuda12.1-cudnn8-runtime`. Aucun durcissement supplémentaire :
 
 > **Risque** : les conteneurs tournent en **root** (utilisateur par défaut des images). En
@@ -73,5 +72,5 @@ ni sensible. TimescaleDB applique une rétention de 24 h sur `audio_data`
 
 - **Identifiants de démo faibles** dans `.env.example` — à remplacer hors usage local.
 - **Bucket public** en lecture anonyme — à restreindre en production.
-- **Conteneurs root** et **dépendances non épinglées** — durcissements non appliqués.
+- **Conteneurs root** — durcissement non appliqué.
 - Aucun secret manager, aucun chiffrement au repos au-delà des défauts des images.

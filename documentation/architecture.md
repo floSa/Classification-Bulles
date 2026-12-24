@@ -23,15 +23,15 @@ Les valeurs (images, ports) sont lues dans [docker-compose.yml](../docker-compos
 | Service | Image / Build | Port interne | Port hôte | Rôle |
 |---|---|---|---|---|
 | `timescale_db` | `timescale/timescaledb:latest-pg14` | `5432` | `5433` | Séries temporelles (audio brut décimé) |
-| `mongo_db` | `mongo:latest` | `27017` | `27018` | Feature store (événements + prédictions) |
+| `mongo_db` | `mongo:8` | `27017` | `27018` | Feature store (événements + prédictions) |
 | `minio-db` | `pgsty/silo:RELEASE.2026-08-06T00-00-00Z` | `9000` / `9001` | `9000` / `9001` | Data lake objet (spectrogrammes PNG) |
 | `minio_init` | `pgsty/silo:RELEASE.2026-08-06T00-00-00Z` | — | — | Crée et rend public le bucket `spectrograms`, puis s'arrête |
-| `acquisition` | `services/acquisition/Dockerfile` (python:3.10-slim) | — | — | Génère les signaux et alimente TimescaleDB |
-| `extraction` | `services/extraction/Dockerfile` (python:3.10-slim) | — | — | Détecte les bursts et écrit les événements dans MongoDB |
-| `transformation` | `services/transformation/Dockerfile` (python:3.10-slim) | — | — | Audio → spectrogramme PNG 224×224 → MinIO |
+| `acquisition` | `services/acquisition/Dockerfile` (python:3.12-slim) | — | — | Génère les signaux et alimente TimescaleDB |
+| `extraction` | `services/extraction/Dockerfile` (python:3.12-slim) | — | — | Détecte les bursts et écrit les événements dans MongoDB |
+| `transformation` | `services/transformation/Dockerfile` (python:3.12-slim) | — | — | Audio → spectrogramme PNG 224×224 → MinIO |
 | `training` | `services/training/Dockerfile` (pytorch:2.1.0-cuda12.1) | — | — | Entraîne MobileNetV2 sur GPU (profil `training`) |
-| `inference` | `services/inference/Dockerfile` (pytorch:2.1.0-cuda12.1) | `8000` | `8000` | API FastAPI + polling de prédiction |
-| `app` | `services/app/Dockerfile` (python:3.10-slim) | `8501` | `8501` | Dashboard Streamlit temps réel |
+| `inference` | `services/inference/Dockerfile` (pytorch:2.1.0-cuda12.1) | `8000` | `8000` | API FastAPI, prédiction à la demande |
+| `app` | `services/app/Dockerfile` (python:3.12-slim) | `8501` | `8501` | Dashboard Streamlit temps réel |
 
 Fiches détaillées des services applicatifs : [services/](services/). Détail des stores :
 [STORAGE.md](../STORAGE.md).
@@ -41,19 +41,19 @@ Fiches détaillées des services applicatifs : [services/](services/). Détail d
 ## 3. Stack technologique
 
 Versions lues dans les `Dockerfile` et `requirements.txt`. Les dépendances Python sont
-non épinglées sauf mention contraire.
+bornées dans les `requirements.txt`.
 
 | Couche | Technologie | Version |
 |---|---|---|
 | Séries temporelles | TimescaleDB (PostgreSQL 14) | `latest-pg14` |
-| Document store | MongoDB | `latest` |
-| Object storage | MinIO | `latest` |
-| Runtime services CPU | Python | 3.10-slim |
-| Framework ML | PyTorch (image CUDA) | 2.1.0 / CUDA 12.1 / cuDNN 8 (image) ; `torch>=2.0.0` (requirements) |
-| Vision | torchvision | `>=0.15.0` |
-| API d'inférence | FastAPI + Uvicorn | non épinglé |
-| Dashboard | Streamlit | non épinglé |
-| Traitement du signal | NumPy, SciPy | non épinglé |
+| Document store | MongoDB | `8` |
+| Object storage | Silo (suite de MinIO) | `RELEASE.2026-08-06T00-00-00Z` |
+| Runtime services CPU | Python | 3.12-slim |
+| Framework ML | PyTorch (image CUDA) | 2.1.0 / CUDA 12.1 / cuDNN 8 (image) ; `torch==2.1.0` (requirements) |
+| Vision | torchvision | `0.16.0` |
+| API d'inférence | FastAPI + Uvicorn | borné |
+| Dashboard | Streamlit | borné |
+| Traitement du signal | NumPy, SciPy | borné |
 | Orchestration | Docker Compose | fichier sans clé `version` (schéma Compose récent) |
 
 ---
@@ -70,9 +70,9 @@ non épinglées sauf mention contraire.
    MinIO (bucket `spectrograms`) et repasse le document à `processed=true`.
 4. **Training** (profil `training`) charge les images depuis MinIO, entraîne MobileNetV2 et
    écrit `models/bubble_classifier.pth`.
-5. **Inference** charge le modèle, poll MongoDB et écrit la `prediction` dans chaque
-   document. Expose aussi `/predict/{bubble_id}` à la demande.
-6. **Dashboard** lit TimescaleDB (signal live), MongoDB (événements + prédictions) et MinIO
+5. **Inference** charge le modèle et répond à `/predict/{bubble_id}` ; la `prediction` est
+   écrite dans le document pour ne pas être recalculée.
+6. **Dashboard** lit MongoDB (événements + prédictions) et MinIO
    (spectrogrammes) pour la visualisation.
 
 ```mermaid
@@ -102,7 +102,6 @@ flowchart TD
   md -->|load model| inf
   mo -->|images| inf
   inf -->|predictions| mg
-  ts -->|signal live| app
   mg -->|events + preds| app
   mo -->|spectrogrammes| app
 ```
@@ -134,8 +133,7 @@ fonctions de connexion avec retry.
   que** l'ingestion massive horodatée et la politique de rétention 24 h sont natives ;
   MongoDB pour la souplesse de schéma des événements ; MinIO pour les binaires PNG que les
   bases relationnelles gèrent mal. *Limite* : trois stores à opérer au lieu d'un.
-- **MongoDB comme file d'attente** : polling des documents `processed=false` / `prediction
-  absent` **plutôt qu'**un broker (RabbitMQ/Kafka), **parce que** cela évite un composant de
+- **MongoDB comme file d'attente** : polling des documents `processed=false` **plutôt qu'**un broker (RabbitMQ/Kafka), **parce que** cela évite un composant de
   plus pour un pipeline mono-instance. *Limite* : latence liée à l'intervalle de polling,
   pas de garantie de livraison exactly-once.
 - **Décimation x11 à l'acquisition** : ~4009 Hz stocké **plutôt que** 44 100 Hz, **parce
@@ -150,7 +148,7 @@ fonctions de connexion avec retry.
   prix d'une précision de validation plus basse.
 - **GPU réservé à Training et Inference** : réservation `nvidia` **plutôt que** CPU,
   **parce que** l'entraînement et l'inférence CNN en profitent ; les autres services restent
-  en `python:3.10-slim`. *Limite* : nécessite les drivers NVIDIA (WSL) côté hôte.
+  en `python:3.12-slim`. *Limite* : nécessite les drivers NVIDIA (WSL) côté hôte.
 
 ---
 
@@ -178,4 +176,4 @@ Reprises de [audit.md](../audit.md).
 | CI/CD | Aucun | GitHub Actions |
 | File de messages | Polling MongoDB | RabbitMQ / Kafka |
 | Model registry | Aucun (fichier `.pth` sur volume) | MLflow |
-| Dépendances Python | Non épinglées (sauf `torch`) | Lockfile / versions figées |
+| Dépendances Python | Bornées, sauf les indirectes | Lockfile |

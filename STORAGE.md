@@ -26,7 +26,15 @@ CREATE TABLE audio_data (
 
 ### Politique de Rétention
 ```sql
+SELECT create_hypertable('audio_data', 'time', chunk_time_interval => INTERVAL '1 hour');
 SELECT add_retention_policy('audio_data', INTERVAL '24 hours');
+```
+
+La rétention supprime des tranches entières. Une base créée avant le 24/12/2026 a des
+tranches de 7 jours, donc garde jusqu'à 8 jours de données. Pour la corriger, une fois :
+
+```sql
+SELECT set_chunk_time_interval('audio_data', INTERVAL '1 hour');
 ```
 
 ---
@@ -37,7 +45,7 @@ SELECT add_retention_policy('audio_data', INTERVAL '24 hours');
 
 | Aspect | Détail |
 |--------|--------|
-| **Image Docker** | `mongo:latest` |
+| **Image Docker** | `mongo:8` |
 | **Port** | 27018 (externe) → 27017 (interne) |
 | **Database** | `bubble_project` |
 
@@ -138,7 +146,6 @@ graph LR
     TRN -->|"save model"| MODELS[/models/]
     MODELS -->|"load model"| INF
     INF -->|"write predictions"| MG
-    TS -->|"live signal"| APP
     MG -->|"events + preds"| APP
     MO -->|"spectrograms"| APP
 ```

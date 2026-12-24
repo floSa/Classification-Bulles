@@ -3,17 +3,17 @@
 ## Description générale
 
 Moteur de décision temps réel. Le service expose une **API REST FastAPI**, prédit
-automatiquement le niveau de bouchage de chaque nouveau spectrogramme (polling MongoDB) et
+le niveau de bouchage d'une bulle à la demande et
 recharge le modèle à chaud quand Training en produit un nouveau. Service **GPU**.
 
 ## Structure du service
 
 | Fichier | Rôle |
 |---|---|
-| `main.py` | Application FastAPI, tâche de polling, watcher de modèle |
+| `main.py` | Application FastAPI, watcher de modèle |
 | `utils.py` | `load_model()`, `preprocess_image()` |
 | `Dockerfile` | `pytorch/pytorch:2.1.0-cuda12.1-cudnn8-runtime` ; `uvicorn main:app --host 0.0.0.0 --port 8000` |
-| `requirements.txt` | `fastapi`, `uvicorn[standard]`, `torch>=2.0.0`, `torchvision>=0.15.0`, `pymongo`, `minio`, `Pillow`, `numpy`, `python-dotenv`, `psycopg2-binary` |
+| `requirements.txt` | `fastapi`, `uvicorn[standard]`, `torch==2.1.0`, `torchvision==0.16.0`, `pymongo`, `minio`, `Pillow`, `numpy`, `python-dotenv`, `psycopg2-binary` |
 
 ## API / interface
 
@@ -24,12 +24,6 @@ recharge le modèle à chaud quand Training en produit un nouveau. Service **GPU
 
 `/predict/{bubble_id}` lit puis **écrit** la prédiction dans MongoDB : le dashboard consomme
 ce cache et n'appelle l'API que pour les bulles non encore prédites.
-
-## Polling automatique
-
-Une tâche de fond recherche les bulles à `processed=true`, avec `s3_key` présent et sans
-`prediction`, charge l'image depuis MinIO, effectue l'inférence GPU (MobileNetV2) et écrit
-le bloc `prediction` (`class`, `label`, `confidence`, `predicted_at`) dans MongoDB.
 
 ## Rechargement à chaud
 
