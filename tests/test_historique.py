@@ -64,6 +64,7 @@ def test_un_historique_coupe_reprend_sans_trou_ni_doublon(base):
     assert ip.historique_interrompu()
 
     base.lots_max = 10**9
+    debut_reprise = datetime.now(timezone.utc)
     ip.run(reprise=True)
 
     assert not ip.historique_interrompu()
@@ -72,7 +73,8 @@ def test_un_historique_coupe_reprend_sans_trou_ni_doublon(base):
     ecarts = max(b - a for a, b in zip(t, t[1:]))
     assert ecarts <= timedelta(seconds=2 * ip.DECIMATE_FACTOR / ip.SAMPLE_RATE)
     assert t[-1] - t[0] >= timedelta(minutes=59)
-    assert datetime.now(timezone.utc) - t[-1] < timedelta(minutes=1)
+    # Depuis le début de la reprise : la génération dure plus d'une minute sur une machine chargée
+    assert debut_reprise - t[-1] < timedelta(minutes=1)
 
 
 def test_pas_de_reprise_sans_fichier_de_progression(base):
