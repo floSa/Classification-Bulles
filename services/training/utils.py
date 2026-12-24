@@ -51,7 +51,7 @@ class BubbleDataset(Dataset):
             "label": {"$exists": True}, 
             "s3_key": {"$exists": True}
         }
-        self.samples = list(self.col.find(query, {"_id": 0, "s3_key": 1, "label": 1}))
+        self.samples = list(self.col.find(query, {"_id": 0, "s3_key": 1, "label": 1, "recording": 1, "timestamp": 1}))
         
         self.logger.info(f"📊 Dataset chargé : {len(self.samples)} échantillons.")
 

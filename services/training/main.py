@@ -13,13 +13,14 @@ import sys
 import torch
 import torch.nn as nn
 import torch.optim as optim
-from torch.utils.data import DataLoader, Subset, random_split
+from torch.utils.data import DataLoader, Subset
 from torchvision import models
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from common.config import LABEL_TO_INDEX, MongoConfig
 from common.db_connections import get_timescale_connection, get_mongo_collection
+from decoupage import split_by_recording
 from utils import BubbleDataset, get_transforms, MODELS_DIR, MODEL_FILENAME
 
 logging.basicConfig(
@@ -178,14 +179,17 @@ def train_model():
         logger.warning("⚠️ Aucune donnée trouvée dans la base. Annulation.")
         return False
 
-    val_size = int(dataset_size * VAL_SPLIT)
-    train_size = dataset_size - val_size
-    train_data, val_data = random_split(full_dataset, [train_size, val_size])
+    train_idx, val_idx = split_by_recording(full_dataset.samples, VAL_SPLIT)
+    train_size, val_size = len(train_idx), len(val_idx)
+    if not train_size or not val_size:
+        logger.warning("⚠️ Trop peu d'enregistrements pour séparer entraînement et validation. Annulation.")
+        return False
+    train_data = Subset(full_dataset, train_idx)
     
     # Validation : mêmes échantillons, mais sans l'augmentation (RandomErasing)
     val_dataset = copy.copy(full_dataset)
     val_dataset.transform = get_transforms(train=False)
-    val_data = Subset(val_dataset, val_data.indices)
+    val_data = Subset(val_dataset, val_idx)
 
     train_loader = DataLoader(
         train_data, 
