@@ -1,10 +1,11 @@
-psycopg2-binary
-fastapi
-uvicorn[standard]
-torch>=2.0.0
-torchvision>=0.15.0
-numpy
-pymongo
-minio
-Pillow
-python-dotenv
+# torch, torchvision et numpy 1.x : versions de l'image pytorch/pytorch:2.1.0, à changer ensemble.
+psycopg2-binary~=2.9.13
+fastapi~=0.162.5
+uvicorn[standard]~=0.54.0
+torch==2.1.0
+torchvision==0.16.0
+numpy~=1.26.0
+pymongo~=4.18.3
+minio~=7.2.20
+Pillow~=12.3.0
+python-dotenv~=1.2.4

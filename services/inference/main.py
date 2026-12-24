@@ -179,6 +179,9 @@ async def predict_single(bubble_id: str):
 
     from bson import ObjectId
 
+    if not ObjectId.is_valid(bubble_id):
+        raise HTTPException(status_code=400, detail="Identifiant de bulle invalide")
+
     try:
         doc = mongo_col.find_one({"_id": ObjectId(bubble_id)})
         if not doc:
