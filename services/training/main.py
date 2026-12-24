@@ -18,11 +18,11 @@ from torchvision import models
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from common.config import LABEL_TO_INDEX, MongoConfig
+from common.config import LABEL_TO_INDEX, MODEL_FILENAME, simulateur_filter
 from common.db_connections import get_timescale_connection, get_mongo_collection
 from decoupage import split_by_recording
 from poids import attendre_poids
-from utils import BubbleDataset, get_transforms, MODELS_DIR, MODEL_FILENAME
+from utils import BubbleDataset, get_transforms, MODELS_DIR
 
 logging.basicConfig(
     level=logging.INFO, 
@@ -74,7 +74,7 @@ def count_processed_spectrograms() -> int:
     """Compte le nombre de spectrogrammes traités dans MongoDB."""
     try:
         col = get_mongo_collection()
-        return col.count_documents({"processed": True, "s3_key": {"$exists": True}})
+        return col.count_documents({"processed": True, "s3_key": {"$exists": True}, **simulateur_filter()})
     except Exception as e:
         logger.warning(f"⚠️ Erreur comptage MongoDB: {e}")
         return 0

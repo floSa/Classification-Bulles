@@ -96,8 +96,15 @@ apprendraient plus.
 
 ## Choisir le simulateur
 
-`SIMULATEUR=physique` (défaut) ou `SIMULATEUR=ancien` dans `.env`. Les deux ne se mélangent pas :
-en changer impose de vider les bases et de réentraîner le modèle.
+`SIMULATEUR=physique` (défaut) ou `SIMULATEUR=ancien` dans `.env`. Les deux ne se mélangent jamais :
+
+- chaque bulle porte le nom de son simulateur ; sans mention, elle vient de l'ancien ;
+- chacun a son fichier : `bubble_classifier_physique.pth`, et `bubble_classifier.pth` pour l'ancien ;
+- l'entraînement ne lit que les bulles du simulateur choisi ;
+- l'API refuse (409) de prédire une bulle de l'autre simulateur.
+
+Après une mise à jour, l'ancien modèle reste donc en place, intact et inutilisé. Il faut en
+entraîner un nouveau : `docker compose --profile training up -d --build`.
 
 ## Sources
 

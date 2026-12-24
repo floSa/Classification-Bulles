@@ -23,8 +23,11 @@ def titre(dossier, monkeypatch):
 def test_bascule_seulement_avec_un_modele_fini(tmp_path, monkeypatch):
     (tmp_path / "acquisition_progress.json").write_text(json.dumps({"status": "completed", "total": 1, "current": 1}))
     (tmp_path / "training_progress.json").write_text(json.dumps({"status": "training", "current_epoch": 1}))
-    (tmp_path / "bubble_classifier.pth.partiel").touch()
+    (tmp_path / "bubble_classifier_physique.pth.partiel").touch()
     assert "Initialisation" in titre(tmp_path, monkeypatch)
 
-    (tmp_path / "bubble_classifier.pth").touch()
+    (tmp_path / "bubble_classifier.pth").touch()  # modèle de l'ancien simulateur : ne compte pas
+    assert "Initialisation" in titre(tmp_path, monkeypatch)
+
+    (tmp_path / "bubble_classifier_physique.pth").touch()
     assert "Temps Réel" in titre(tmp_path, monkeypatch)

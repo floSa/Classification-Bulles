@@ -25,6 +25,8 @@ CREATE TABLE audio_data (
 );
 ```
 
+La table `recordings (recording, simulateur)` note quel simulateur a produit chaque enregistrement.
+
 ### Politique de Rétention
 ```sql
 SELECT create_hypertable('audio_data', 'time', chunk_time_interval => INTERVAL '1 hour');

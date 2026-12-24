@@ -25,19 +25,21 @@ recharge le modèle à chaud quand Training en produit un nouveau. Service **GPU
 `/predict/{bubble_id}` lit puis **écrit** la prédiction dans MongoDB : le dashboard consomme
 ce cache et n'appelle l'API que pour les bulles non encore prédites.
 
+Une bulle produite par un autre simulateur que celui du modèle est refusée (code **409**).
+
 La réponse contient la classe, mais aussi `rate`, le taux moyen selon les probabilités, et
 `recording_rate`, ce taux moyenné sur les `recording_bubbles` bulles déjà prédites du même
 enregistrement.
 
 ## Rechargement à chaud
 
-Un watcher surveille le `mtime` de `models/bubble_classifier.pth` (intervalle
+Un watcher surveille le `mtime` de `models/bubble_classifier_physique.pth` (intervalle
 `MODEL_WATCH_INTERVAL_S`) et recharge le modèle sans redémarrer le conteneur — utile quand
 Inference démarre avant la fin du Training.
 
 ## Flux de données
 
-- **Entrée** : images MinIO + métadonnées MongoDB ; modèle `models/bubble_classifier.pth`.
+- **Entrée** : images MinIO + métadonnées MongoDB ; modèle `models/bubble_classifier_physique.pth`.
 - **Sortie** : champ `prediction` des documents `bubbles` (MongoDB) ; réponses HTTP.
 
 ## Lancement

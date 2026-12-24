@@ -16,7 +16,7 @@ from torchvision import transforms
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from common.config import MinIOConfig, MongoConfig, LABEL_TO_INDEX
+from common.config import MinIOConfig, MongoConfig, LABEL_TO_INDEX, MODEL_FILENAME, simulateur_filter
 from common.db_connections import get_mongo_collection, get_minio_client
 
 logging.basicConfig(
@@ -29,7 +29,6 @@ logging.basicConfig(
 # =============================================================================
 
 MODELS_DIR = "/app/models"
-MODEL_FILENAME = "bubble_classifier.pth"
 
 # =============================================================================
 # DATASET PERSONNALISÉ
@@ -49,7 +48,8 @@ class BubbleDataset(Dataset):
         query = {
             "processed": True, 
             "label": {"$exists": True}, 
-            "s3_key": {"$exists": True}
+            "s3_key": {"$exists": True},
+            **simulateur_filter(),
         }
         self.samples = list(self.col.find(query, {"_id": 0, "s3_key": 1, "label": 1, "recording": 1, "timestamp": 1}))
         

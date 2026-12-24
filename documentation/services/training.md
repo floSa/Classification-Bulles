@@ -43,7 +43,7 @@ attend 3 canaux) puis normalisé aux statistiques ImageNet. Le flip horizontal a
 ## Flux de données
 
 - **Entrée** : métadonnées MongoDB (`bubbles`) → images depuis MinIO.
-- **Sortie** : `models/bubble_classifier.pth` (volume `./models`).
+- **Sortie** : `models/bubble_classifier_physique.pth`, ou `bubble_classifier.pth` avec `SIMULATEUR=ancien` (volume `./models`).
 
 ## Comportement
 

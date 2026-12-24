@@ -69,7 +69,7 @@ bornées dans les `requirements.txt`.
    (`nperseg=256`, `noverlap=128`), le convertit en PNG 224×224 (LANCZOS), l'envoie sur
    MinIO (bucket `spectrograms`) et repasse le document à `processed=true`.
 4. **Training** (profil `training`) charge les images depuis MinIO, entraîne MobileNetV2 et
-   écrit `models/bubble_classifier.pth`.
+   écrit `models/bubble_classifier_physique.pth`.
 5. **Inference** charge le modèle et répond à `/predict/{bubble_id}` ; la `prediction` est
    écrite dans le document pour ne pas être recalculée.
 6. **Dashboard** lit MongoDB (événements + prédictions) et MinIO

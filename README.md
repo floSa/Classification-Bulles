@@ -104,7 +104,7 @@ Variables lues dans [.env.example](.env.example). Les identifiants des stores
 
 | Variable | Défaut | Effet |
 |---|---|---|
-| `SIMULATEUR` | `physique` | `physique` ou `ancien`. En changer impose de vider les bases et de réentraîner. |
+| `SIMULATEUR` | `physique` | `physique` ou `ancien`. Chacun a son modèle et ses bulles, jamais mélangés. |
 | `LABEL_NOISE_RATE` | `0.0` | Probabilité par enregistrement de stocker un mauvais label (capteur imparfait). 0.03–0.05 = réaliste. |
 | `FORCE_CLEAN` | `false` | Si `true`, purge `audio_data` et supprime le modèle, mais seulement si `audio_data` est vide au démarrage : sans effet sur une base déjà remplie. |
 

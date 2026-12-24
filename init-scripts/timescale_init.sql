@@ -10,6 +10,12 @@ CREATE TABLE audio_data (
     recording   BIGINT            -- enregistrement d'origine (une installation, un bouchage)
 );
 
+-- Simulateur qui a produit chaque enregistrement
+CREATE TABLE recordings (
+    recording   BIGINT PRIMARY KEY,
+    simulateur  TEXT   NOT NULL
+);
+
 -- Turn it into a hypertable
 -- Tranches d'1 h : la rétention ne supprime que des tranches entières (7 jours par défaut)
 SELECT create_hypertable('audio_data', 'time', chunk_time_interval => INTERVAL '1 hour');

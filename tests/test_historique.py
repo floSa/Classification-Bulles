@@ -34,7 +34,7 @@ class FausseBase:
     def __exit__(self, *_):
         return False
 
-    def execute(self, _sql):
+    def execute(self, _sql, _valeurs=None):
         pass
 
     def fetchone(self):

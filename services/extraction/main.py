@@ -17,7 +17,7 @@ from pymongo import ASCENDING, UpdateOne
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from common.config import SAMPLE_RATE, DECIMATE_FACTOR, MongoConfig
-from common.db_connections import ensure_recording_column, get_timescale_connection, get_mongo_client
+from common.db_connections import ensure_recording_schema, get_timescale_connection, get_mongo_client
 
 logging.basicConfig(
     level=logging.DEBUG, 
@@ -78,12 +78,13 @@ def fetch_audio_segment(conn, start_time, duration_with_margin):
     """
     Récupère le signal audio brut depuis TimescaleDB.
     Retourne : (timestamps, amplitudes, labels, enregistrements) ou quatre None si vide.
+    Un enregistrement est le couple (numéro, simulateur) ; (None, "ancien") pour l'audio d'avant.
     """
     end_time = start_time + timedelta(seconds=duration_with_margin)
     
     query = """
-        SELECT time, amplitude, label, recording 
-        FROM audio_data 
+        SELECT time, amplitude, label, recording, simulateur
+        FROM audio_data LEFT JOIN recordings USING (recording)
         WHERE time >= %s AND time < %s
         ORDER BY time ASC;
     """
@@ -99,7 +100,7 @@ def fetch_audio_segment(conn, start_time, duration_with_margin):
     times = np.array([r[0] for r in rows])
     amps = np.array([r[1] for r in rows], dtype=np.float32)
     labels = np.array([r[2] for r in rows], dtype=np.int16)
-    recordings = [r[3] for r in rows]
+    recordings = [(r[3], r[4] or "ancien") for r in rows]
     
     return times, amps, labels, recordings
 
@@ -156,7 +157,8 @@ def process_and_extract(times, amps, labels, recordings):
         doc = {
             "timestamp": bubble_time,
             "label": int(bubble_label),
-            "recording": recordings[p_idx],
+            "recording": recordings[p_idx][0],
+            "simulateur": recordings[p_idx][1],
             "amplitude_max": float(peak_height_val),
             "duration_sec": BUBBLE_LENGTH,
             "sample_rate": int(EFFECTIVE_FS),
@@ -179,7 +181,7 @@ def main():
         init_mongo_indexes(db)
         
         pg_conn = get_timescale_connection()
-        ensure_recording_column(pg_conn)
+        ensure_recording_schema(pg_conn)
         # Lecture seule : sans autocommit, la transaction reste ouverte et bloque la rétention
         pg_conn.autocommit = True
     except Exception as e:

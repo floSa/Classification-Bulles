@@ -26,9 +26,9 @@ from pydantic import BaseModel
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from common.config import MinIOConfig, INDEX_TO_LABEL
+from common.config import MinIOConfig, INDEX_TO_LABEL, MODEL_FILENAME, SIMULATEUR
 from common.db_connections import get_mongo_collection, get_minio_client
-from utils import load_model, preprocess_image, MODELS_DIR, MODEL_FILENAME
+from utils import load_model, preprocess_image, MODELS_DIR
 
 logging.basicConfig(
     level=logging.INFO,
@@ -189,6 +189,11 @@ async def predict_single(bubble_id: str):
         doc = mongo_col.find_one({"_id": ObjectId(bubble_id)})
         if not doc:
             raise HTTPException(status_code=404, detail="Bulle non trouvée")
+
+        origine = doc.get("simulateur") or "ancien"
+        if origine != SIMULATEUR:
+            raise HTTPException(status_code=409, detail=(
+                f"Bulle du simulateur « {origine} », modèle appris sur « {SIMULATEUR} » : pas de prédiction"))
 
         # Cache : si la bulle a déjà été prédite, ne pas recalculer
         cached = doc.get("prediction")

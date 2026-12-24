@@ -16,14 +16,16 @@ from .config import (
     LABEL_TO_INDEX,
     INDEX_TO_LABEL,
     LABEL_NOISE_RATE,
+    MODEL_FILENAME,
     SIMULATEUR,
+    simulateur_filter,
     TimescaleConfig,
     MongoConfig,
     MinIOConfig,
 )
 
 from .db_connections import (
-    ensure_recording_column,
+    ensure_recording_schema,
     get_timescale_connection,
     get_mongo_client,
     get_mongo_collection,
@@ -31,6 +33,7 @@ from .db_connections import (
 )
 
 from .signal_processing import (
+    declarer_enregistrement,
     enregistrement,
     generate_signal,
     lignes_audio,

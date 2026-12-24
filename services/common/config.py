@@ -88,6 +88,14 @@ SIMULATEUR = os.getenv("SIMULATEUR", "physique")
 if SIMULATEUR not in ("physique", "ancien"):
     raise ValueError(f"SIMULATEUR inconnu : {SIMULATEUR!r} (attendu : physique ou ancien)")
 
+# Un fichier de modèle par simulateur : celui de l'autre n'est ni relu, ni écrasé
+MODEL_FILENAME = "bubble_classifier.pth" if SIMULATEUR == "ancien" else f"bubble_classifier_{SIMULATEUR}.pth"
+
+
+def simulateur_filter() -> dict:
+    """Filtre MongoDB : bulles du simulateur choisi. Sans mention, une bulle vient de l'ancien."""
+    return {"simulateur": {"$in": ["ancien", None]} if SIMULATEUR == "ancien" else SIMULATEUR}
+
 # Labels disponibles (niveaux de bouchage en %)
 CLOGGING_LEVELS = [0, 20, 40, 60, 80]
 

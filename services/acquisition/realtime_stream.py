@@ -17,8 +17,8 @@ from common.config import (
     LABEL_NOISE_RATE,
     RECORDING_DURATION,
 )
-from common.db_connections import ensure_recording_column, get_timescale_connection
-from common.signal_processing import enregistrement, insert_batch, lignes_audio
+from common.db_connections import ensure_recording_schema, get_timescale_connection
+from common.signal_processing import declarer_enregistrement, enregistrement, insert_batch, lignes_audio
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger("RealTime_Stream")
@@ -48,7 +48,7 @@ def run():
     if LABEL_NOISE_RATE > 0:
         logger.info(f"🎲 Bruit de label actif : {LABEL_NOISE_RATE * 100:.1f}% des enregistrements seront mal étiquetés.")
     conn = get_timescale_connection()
-    ensure_recording_column(conn)
+    ensure_recording_schema(conn)
 
     level_idx = 0
 
@@ -59,6 +59,7 @@ def run():
             logger.info(f"🔄 Nouvel enregistrement : {level}%")
 
             debut = datetime.now(timezone.utc)
+            declarer_enregistrement(conn, debut)
             lignes = lignes_audio(enregistrement(level, RECORDING_DURATION), debut, _noisy_label(level))
 
             # Écrit seconde par seconde, comme un vrai capteur

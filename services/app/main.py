@@ -15,6 +15,7 @@ from streamlit_autorefresh import st_autorefresh
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from common.config import MODEL_FILENAME
 from utils import (
     get_mongo_client, 
     get_minio_client,
@@ -33,7 +34,6 @@ st.set_page_config(
 )
 
 MODELS_DIR = "/app/models"
-MODEL_FILE = "bubble_classifier.pth"
 TRAINING_PROGRESS_FILE = os.path.join(MODELS_DIR, "training_progress.json")
 ACQUISITION_PROGRESS_FILE = os.path.join(MODELS_DIR, "acquisition_progress.json")
 
@@ -62,7 +62,7 @@ def load_json_file(filepath):
 
 def model_exists() -> bool:
     """Vérifie si le modèle est prêt : l'entraînement ne le publie qu'une fois terminé."""
-    return os.path.exists(os.path.join(MODELS_DIR, MODEL_FILE))
+    return os.path.exists(os.path.join(MODELS_DIR, MODEL_FILENAME))
 
 
 def get_prediction_from_inference(bubble_id: str) -> dict:
@@ -83,6 +83,9 @@ def get_prediction_from_inference(bubble_id: str) -> dict:
         )
         if response.status_code == 200:
             return response.json()
+        elif response.status_code == 409:
+            # Bulle et modèle ne viennent pas du même simulateur
+            return {"refus": response.json().get("detail", "Prédiction refusée")}
         elif response.status_code == 503:
             # Modèle non chargé
             return None
@@ -260,7 +263,9 @@ def render_realtime_mode():
             # 2) Sinon on appelle l'API (qui écrira le résultat en cache pour
             #    les prochains refresh).
             prediction = get_prediction_from_inference(bubble_id)
-            if prediction:
+            if prediction and "refus" in prediction:
+                st.warning(prediction["refus"])
+            elif prediction:
                 st.metric(
                     "Prédiction",
                     f"{prediction.get('predicted_label', '?')}",

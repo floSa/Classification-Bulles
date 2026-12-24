@@ -181,6 +181,14 @@ def generate_signal(clogging_level: int, duration: float,
 # FONCTIONS DE BASE DE DONNÉES
 # =============================================================================
 
+def declarer_enregistrement(conn, debut: datetime):
+    """Note quel simulateur a produit l'enregistrement, avant d'en écrire l'audio."""
+    with conn.cursor() as cur:
+        cur.execute("INSERT INTO recordings VALUES (%s, %s) ON CONFLICT DO NOTHING;",
+                    (int(debut.timestamp()), SIMULATEUR))
+    conn.commit()
+
+
 def lignes_audio(signal: np.ndarray, debut: datetime, label: int) -> list:
     """Lignes (time, amplitude, label, recording) ; l'instant de début identifie l'enregistrement."""
     base, pas = debut.timestamp(), DECIMATE_FACTOR / SAMPLE_RATE

@@ -12,7 +12,7 @@ from torchvision import models, transforms
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from common.config import LABEL_TO_INDEX
+from common.config import LABEL_TO_INDEX, MODEL_FILENAME
 
 logging.basicConfig(
     level=logging.INFO, 
@@ -25,7 +25,6 @@ logger = logging.getLogger("Inference_Utils")
 # =============================================================================
 
 MODELS_DIR = "/app/models"
-MODEL_FILENAME = "bubble_classifier.pth"
 NUM_CLASSES = len(LABEL_TO_INDEX)
 
 # =============================================================================
