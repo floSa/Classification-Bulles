@@ -265,15 +265,19 @@ def render_realtime_mode():
             st.metric("Prédiction", "⏳ En attente")
 
     with col_p3:
-        # Une bulle seule trompe souvent : moyenne des bulles déjà vues de cet enregistrement
-        moyenne = prediction or {}
-        if moyenne.get("recording_rate") is not None:
+        # Une bulle seule trompe souvent : estimation sur tout l'enregistrement
+        estimation = prediction or {}
+        if estimation.get("pipe_rate") is not None:
+            marge = estimation.get("margin")
             st.metric(
                 "Taux estimé sur l'enregistrement",
-                f"{moyenne['recording_rate']:.0f}%",
-                delta=f"{moyenne['recording_bubbles']} bulle(s)",
+                f"{estimation['pipe_rate']:.0f}%",
+                delta=f"erreur moyenne : {marge:.0f} points" if marge is not None else "marge d'erreur inconnue",
                 delta_color="off",
             )
+        if estimation.get("note"):
+            conduite = f"Conduite {estimation['pipe']}. " if estimation.get("pipe") else ""
+            (st.warning if estimation["method"] == "sans_reference" else st.caption)(conduite + estimation["note"])
     
     # Timestamp et ID
     ts = bubble.get("timestamp")
