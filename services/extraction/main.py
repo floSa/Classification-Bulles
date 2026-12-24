@@ -166,6 +166,8 @@ def main():
         init_mongo_indexes(db)
         
         pg_conn = get_timescale_connection()
+        # Lecture seule : sans autocommit, la transaction reste ouverte et bloque la rétention
+        pg_conn.autocommit = True
     except Exception as e:
         logger.error(f"FATAL ERROR INIT: {e}")
         exit(1)
@@ -252,4 +254,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main()

@@ -10,7 +10,8 @@ CREATE TABLE audio_data (
 );
 
 -- Turn it into a hypertable
-SELECT create_hypertable('audio_data', 'time');
+-- Tranches d'1 h : la rétention ne supprime que des tranches entières (7 jours par défaut)
+SELECT create_hypertable('audio_data', 'time', chunk_time_interval => INTERVAL '1 hour');
 
 -- Create retention policy (e.g., 24 hours as requested)
 SELECT add_retention_policy('audio_data', INTERVAL '24 hours');
