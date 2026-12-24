@@ -1,5 +1,5 @@
-psycopg2-binary
-pymongo
-minio
-numpy
-python-dotenv
+psycopg2-binary~=2.9.13
+pymongo~=4.20.3
+minio~=7.2.20
+numpy~=2.5.5
+python-dotenv~=1.2.4

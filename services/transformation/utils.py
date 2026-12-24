@@ -94,7 +94,7 @@ def create_spectrogram_image(raw_audio: list, fs: int) -> tuple[io.BytesIO, floa
     normalized = np.flipud(normalized)
     
     # 5. Création de l'image avec Pillow
-    image = Image.fromarray(normalized, mode='L')
+    image = Image.fromarray(normalized)  # uint8 2D -> mode L
     
     # 6. Redimensionnement à la taille standard CNN
     image = image.resize(IMG_SIZE, Image.Resampling.LANCZOS)
