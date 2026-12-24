@@ -11,7 +11,7 @@ import os
 import numpy as np
 import scipy.signal
 from datetime import datetime, timedelta, timezone
-from pymongo import ASCENDING
+from pymongo import ASCENDING, UpdateOne
 
 # Ajout du chemin parent pour importer common
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -217,7 +217,11 @@ def main():
             
             # 5. Sauvegarde Mongo
             if bubbles:
-                db[MongoConfig.COLLECTION_BUBBLES].insert_many(bubbles)
+                # Une bulle déjà enregistrée (bord de bloc, arrêt avant le checkpoint) n'est pas doublée
+                db[MongoConfig.COLLECTION_BUBBLES].bulk_write([
+                    UpdateOne({"timestamp": b["timestamp"]}, {"$setOnInsert": b}, upsert=True)
+                    for b in bubbles
+                ])
                 logger.info(f"✅ Extrait {len(bubbles)} bulles entre {current_cursor.time()} et {target_next_cursor.time()}")
             else:
                 logger.info(f"∅ Aucune bulle détectée sur ce segment.")
