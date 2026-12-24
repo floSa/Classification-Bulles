@@ -76,7 +76,57 @@ simulateur, écouter le bruit entre deux bulles suffisait à donner la réponse.
 
 ## Résultats
 
-Mesures en cours.
+Mesures du 24 décembre 2026. Partout, le test porte sur des **enregistrements entiers jamais vus**.
+
+### Le bruit de fond donne-t-il la réponse ?
+
+Petit classifieur (forêt d'arbres), 1 000 enregistrements, écoute du bruit juste avant chaque bulle :
+
+| Ce qu'il écoute | Ancien simulateur | Simulateur physique |
+|---|---|---|
+| Bruit seul, moyenne d'un enregistrement | **100 %** | **19,8 %** (hasard : 20 %) |
+| Volume seul, par bulle | 31,8 % | 22,9 % |
+| Une bulle | 73,5 % | 39,1 % |
+| Toutes les bulles d'un enregistrement | 100 % | 45,1 % |
+| Fréquence médiane seule | 65,2 % | 43,3 % |
+
+Le volume garde un léger lien avec le bouchage, voulu : une petite bulle sonne moins fort.
+
+### La vraie chaîne
+
+Conteneurs, GPU, 3 graines, poids préentraînés. 540 enregistrements (3 h) pour apprendre, 180 (1 h)
+pour le test.
+
+| Simulateur | Décision | Exact, par graine | Moyenne | À un niveau près | Erreur moyenne |
+|---|---|---|---|---|---|
+| Ancien | par bulle | 51,6 / 52,6 / 51,6 | 52,0 % | 89,5 % | 12,2 points |
+| Ancien | par enregistrement | 80,6 / 78,9 / 73,3 | 77,6 % | 99,8 % | 7,5 points |
+| Physique | par bulle | 37,7 / 34,0 / 37,7 | **36,5 %** | 75,3 % | 17,9 points |
+| Physique | par enregistrement | 41,1 / 37,8 / 43,9 | **40,9 %** | 77,2 % | 16,9 points |
+
+Repère : toujours répondre 40 % se trompe de 23,4 points en moyenne et tombe à un niveau près 61 %
+du temps.
+
+- **Le score baisse parce que le raccourci a disparu.** Le réseau ne fait pas mieux que la fréquence
+  médiane seule (43,3 %, mesurée sur d'autres enregistrements).
+- **Écouter plusieurs bulles aide peu ici** : elles viennent toutes de la même conduite, et c'est la
+  conduite qu'on ne connaît pas.
+- **Les poids préentraînés n'apportent rien de mesurable** : 36,5 % avec, 37,1 % sans.
+- **Un premier lancement** apprend sur environ 84 enregistrements : 32,7 % par bulle en moyenne, et de 27 à 36 % selon la
+  graine. Laisser tourner plus longtemps avant de réentraîner est utile.
+
+### Ce qui ferait vraiment progresser
+
+Une fréquence ne veut rien dire sans connaître l'orifice. Avec **un enregistrement de la même
+conduite propre** comme référence (petit classifieur, 750 cas) :
+
+| Entrée | Exact | À un niveau près |
+|---|---|---|
+| Sans référence | 44,8 % | 85,1 % |
+| Écart à la référence ; eau, température, débit, gain et bruit ont changé depuis | **68,4 %** | 97,3 % |
+| Écart à la référence ; rien n'a changé | 90,8 % | 100 % |
+
+Ce n'est pas encore dans le projet.
 
 ## Jeux de vraies données
 
