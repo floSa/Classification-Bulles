@@ -8,8 +8,8 @@ traités, acceptables dans ce cadre mais à durcir en production.
 
 Les secrets (identifiants des trois stores) sont fournis par variables d'environnement via
 un fichier `.env` **non versionné**. Le dépôt ne contient que `.env.example` avec des valeurs
-de démo. Aucun secret n'est codé en dur dans les services : tout passe par
-[services/common/config.py](../services/common/config.py).
+de démo. Les services les lisent via [services/common/config.py](../services/common/config.py), qui
+retombe sur ces mêmes valeurs de démo quand une variable manque.
 
 | Secret | Où | Rotation |
 |---|---|---|
@@ -25,7 +25,8 @@ de démo. Aucun secret n'est codé en dur dans les services : tout passe par
 ## Isolation réseau
 
 Tous les services partagent le réseau bridge `bubble_net` et se joignent par nom DNS Docker.
-Seuls les ports utiles au développement sont mappés sur l'hôte.
+Seuls les ports utiles au développement sont mappés sur l'hôte, mais sur toutes ses interfaces :
+une autre machine du réseau peut les atteindre.
 
 | Service | Exposé à l'hôte ? | Détail |
 |---|---|---|
@@ -73,4 +74,5 @@ ni sensible. TimescaleDB applique une rétention de 24 h sur `audio_data`
 - **Identifiants de démo faibles** dans `.env.example` — à remplacer hors usage local.
 - **Bucket public** en lecture anonyme — à restreindre en production.
 - **Conteneurs root** — durcissement non appliqué.
+- **API et dashboard sans authentification.**
 - Aucun secret manager, aucun chiffrement au repos au-delà des défauts des images.
