@@ -25,8 +25,9 @@ retombe sur ces mêmes valeurs de démo quand une variable manque.
 ## Isolation réseau
 
 Tous les services partagent le réseau bridge `bubble_net` et se joignent par nom DNS Docker.
-Seuls les ports utiles au développement sont mappés sur l'hôte, mais sur toutes ses interfaces :
-une autre machine du réseau peut les atteindre.
+Seuls les ports utiles au développement sont mappés sur l'hôte, et sur `127.0.0.1` seulement :
+une autre machine du réseau ne peut pas les atteindre. Pour ouvrir le dashboard au réseau local,
+remplacer `127.0.0.1:8501:8501` par `8501:8501` dans `docker-compose.yml`.
 
 | Service | Exposé à l'hôte ? | Détail |
 |---|---|---|
