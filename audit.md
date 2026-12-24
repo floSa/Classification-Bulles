@@ -57,7 +57,7 @@ Le **Bubble Project** est une architecture micro-services pour la **détection d
 |---------|------------|-------------|
 | **Maturité** | ⭐⭐⭐⭐☆ | Services ML fonctionnels |
 | **Architecture** | ⭐⭐⭐⭐⭐ | Package common centralisé |
-| **Qualité Code** | ⭐⭐⭐⭐☆ | Code factorisé, sans duplication |
+| **Qualité Code** | ⭐⭐⭐⭐☆ | Code commun dans `common/` |
 | **MLOps** | ⭐⭐⭐☆☆ | API Inference + GPU |
 | **Production-Ready** | ⭐⭐⭐☆☆ | Tests unitaires présents |
 
@@ -99,7 +99,7 @@ flowchart TB
     Common -.->|import| INF
     Common -.->|import| APP
     
-    ACQ -->|"float16 audio"| TS
+    ACQ -->|"float32 audio"| TS
     TS -->|"lecture batch"| EXT
     EXT -->|"snippets + labels"| MG
     MG -->|"read unprocessed"| TRF
@@ -107,6 +107,8 @@ flowchart TB
     TRF -->|"update status"| MG
     MO -->|"read images"| TRN
     MO -->|"read images"| INF
+    TRN -->|"modèle (models/)"| INF
+    APP -->|"demande une prédiction"| INF
     INF -->|"write predictions"| MG
     MG -->|"read events + preds"| APP
     MO -->|"display spectro"| APP
@@ -144,7 +146,7 @@ Centralise le code partagé entre tous les services.
 
 ### 2. Service Acquisition
 
-**Fichiers** : `main.py`, `Dockerfile`, `requirements.txt`
+**Fichiers** : `main.py`, `initial_population.py`, `realtime_stream.py`, `Dockerfile`, `requirements.txt`
 
 **Fonctionnalités** :
 - Génération de signaux audio simulés (5 niveaux de bouchage)
@@ -177,7 +179,7 @@ Centralise le code partagé entre tous les services.
 
 ### 5. Service Training
 
-**Fichiers** : `main.py`, `utils.py`, `Dockerfile`, `requirements.txt`
+**Fichiers** : `main.py`, `utils.py`, `decoupage.py`, `ecart_conduite.py`, `poids.py`, `Dockerfile`, `requirements.txt`
 
 **Fonctionnalités** :
 - Entraînement MobileNetV2 sur GPU CUDA
@@ -191,7 +193,7 @@ Centralise le code partagé entre tous les services.
 
 ### 6. Service Inference
 
-**Fichiers** : `main.py`, `utils.py`, `Dockerfile`, `requirements.txt`
+**Fichiers** : `main.py`, `conduite.py`, `utils.py`, `Dockerfile`, `requirements.txt`
 
 API REST pour les prédictions en temps réel.
 
@@ -201,7 +203,7 @@ API REST pour les prédictions en temps réel.
 | `GET /predict/{bubble_id}` | Prédiction on-demand |
 
 **Fonctionnalités** :
-- Chargement du modèle au démarrage
+- Chargement du modèle au démarrage, puis à chaque changement du fichier
 - Prédiction à la demande, mise en cache dans MongoDB
 - Support GPU CUDA
 
@@ -222,7 +224,7 @@ API REST pour les prédictions en temps réel.
 
 | Métrique | État |
 |----------|------|
-| **Duplication** | ❌ Aucune |
+| **Duplication** | ⚠️ `_noisy_label` écrit deux fois dans `acquisition/` |
 | **Package partagé** | ✅ `common/` |
 | **Tests unitaires** | ✅ dossier `tests/` |
 | **Services ML** | ✅ Fonctionnels |
@@ -256,7 +258,7 @@ API REST pour les prédictions en temps réel.
 ## Structure du Projet
 
 ```
-classification_bubbles/
+Classification-Bulles/
 ├── .env                          # Variables d'environnement (NON versionné)
 ├── .env.example                  # Template (versionné)
 ├── docker-compose.yml            # Orchestration 10 services (4 infra + 6 apps)
@@ -264,6 +266,7 @@ classification_bubbles/
 ├── STORAGE.md                    # Documentation stockage
 ├── audit.md                      # [CE FICHIER]
 ├── requirements-dev.txt          # Dépendances tests
+├── documentation/                # Architecture, simulation, sécurité, fiches
 ├── models/                       # Modèles entraînés (volume)
 ├── tests/                        # Tests unitaires
 ├── init-scripts/
