@@ -9,12 +9,13 @@ et les envoie sur MinIO. Gère la surcharge de MinIO par un **retry à backoff e
 
 | Fichier | Rôle |
 |---|---|
-| `main.py` | Boucle de traitement des bulles non traitées |
+| `main.py` | Boucle de traitement des bulles non traitées, par lots de 50 |
 | `utils.py` | `create_spectrogram_image`, `upload_to_minio`, décorateur `retry_with_backoff`, `compute_fft_for_storage` |
 | `Dockerfile` | `python:3.12-slim` + package `common` |
 | `requirements.txt` | `psycopg2-binary`, `numpy`, `scipy`, `Pillow`, `pymongo`, `minio`, `python-dotenv` |
 
-Imports partagés : `common.config` (`IMG_SIZE`, `MinIOConfig`), `common.db_connections`.
+Imports partagés : `common.config` (`IMG_SIZE`, `MinIOConfig`), `common.db_connections`,
+`common.reference` (`frequence_bulle`).
 
 ## Pipeline (valeurs lues dans `utils.py`)
 
@@ -26,16 +27,18 @@ Imports partagés : `common.config` (`IMG_SIZE`, `MinIOConfig`), `common.db_conn
 
 ## Backpressure
 
-`retry_with_backoff(max_attempts=3, initial_delay=1.0, max_delay=10.0)` : délais 1 s → 2 s →
-4 s (plafonné à 10 s) pour absorber une surcharge de MinIO. Si le stockage reste en panne, la
-bulle garde `processed=false` et repart à son retour.
+`retry_with_backoff(max_attempts=3, initial_delay=1.0, max_delay=10.0)` : trois essais, séparés
+de 1 s puis 2 s, pour absorber une surcharge de MinIO. Si le stockage reste en panne, la
+bulle garde `processed=false` et repart à son retour. Une bulle qui échoue pour une autre raison
+passe à `processed="error"` et n'est pas reprise.
 
 ## Flux de données
 
 - **Entrée** : documents `bubbles` avec `processed=false` (MongoDB).
 - **Sortie** : PNG dans le bucket `spectrograms` (MinIO), partitionné `AAAA/MM/JJ/bubble_<id>.png` ;
   document MongoDB enrichi (`processed=true`, `s3_bucket`, `s3_key`, `s3_url`, `processed_at`,
-  `spectro_stats`, `fft_data`, et `frequence`, la fréquence dominante de la bulle).
+  `spectro_stats`, `fft_data`, et `frequence`, la fréquence dominante de la bulle au-dessus de
+  250 Hz).
 
 ## Lancement
 
