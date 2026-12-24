@@ -45,7 +45,7 @@ NUM_CLASSES = len(LABEL_TO_INDEX)
 # =============================================================================
 
 # Seuils minimum pour l'entraînement
-MIN_SPECTROGRAMS = 500  # Plancher : environ 3 cycles des 5 niveaux de bouchage en temps réel
+MIN_SPECTROGRAMS = 3000  # Plancher : environ 25 min de temps réel, soit 15 enregistrements par niveau
 WAIT_INTERVAL = 10     # Secondes entre les vérifications
 
 

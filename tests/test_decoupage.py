@@ -24,3 +24,9 @@ def test_anciennes_bulles_sans_enregistrement_regroupees_par_minute():
     train, val = split_by_recording(samples, 0.2)
     assert len(val) == 12
     assert not {i // 6 for i in train} & {i // 6 for i in val}
+
+
+def test_validation_jamais_vide_avec_peu_d_enregistrements():
+    samples = [{"label": 20 * (r % 5), "recording": r} for r in range(10)]
+    train, val = split_by_recording(samples, 0.2)
+    assert len(train) == len(val) == 5

@@ -20,7 +20,8 @@ def split_by_recording(samples: list, val_split: float, seed: int = 0) -> tuple[
     for label in sorted(par_niveau):
         groupes = [par_niveau[label][r] for r in sorted(par_niveau[label], key=str)]
         rng.shuffle(groupes)
-        n_val = round(len(groupes) * val_split)
+        # Au moins un de chaque côté dès qu'il y en a deux
+        n_val = min(max(1, round(len(groupes) * val_split)), len(groupes) - 1)
         val += [i for g in groupes[:n_val] for i in g]
         train += [i for g in groupes[n_val:] for i in g]
     return train, val
