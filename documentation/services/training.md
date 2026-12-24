@@ -11,7 +11,7 @@ profil Compose `training`.
 | Fichier | Rôle |
 |---|---|
 | `main.py` | Boucle d'entraînement PyTorch (AMP, sauvegarde du meilleur modèle) |
-| `utils.py` | `BubbleDataset` (chargement des images depuis MinIO), `get_transforms()`, `MODEL_FILENAME` |
+| `utils.py` | `BubbleDataset` (chargement des images depuis MinIO), `get_transforms()` |
 | `decoupage.py` | `split_by_recording()` : aucune conduite des deux côtés |
 | `ecart_conduite.py` | Modèle d'écart à la conduite propre, et sa marge d'erreur |
 | `poids.py` | `attendre_poids()` : téléchargement des poids, avec délai et nouvel essai |
@@ -43,7 +43,8 @@ attend 3 canaux) puis normalisé aux statistiques ImageNet. Le flip horizontal a
 
 ## Flux de données
 
-- **Entrée** : métadonnées MongoDB (`bubbles`) → images depuis MinIO.
+- **Entrée** : métadonnées MongoDB (`bubbles`) → images depuis MinIO. Les bulles des écoutes de
+  référence ne servent pas d'exemples : leur bouchage est connu.
 - **Sortie** : `models/bubble_classifier_physique.pth`, ou `bubble_classifier.pth` avec `SIMULATEUR=ancien` (volume `./models`).
 - À côté, un fichier `.json` du même nom : le modèle d'écart et les marges d'erreur, avec et sans référence.
   Il faut au moins 5 conduites entendues à chaque niveau, sinon l'estimation reste sans référence.
@@ -51,8 +52,8 @@ attend 3 canaux) puis normalisé aux statistiques ImageNet. Le flip horizontal a
 ## Comportement
 
 Au démarrage : si un modèle existe déjà, le service passe en veille ; sinon il attend la fin
-de l'acquisition puis assez de spectrogrammes (95 % du nombre de chunks de l'historique,
-3 000 au minimum, soit environ 15 enregistrements par niveau), entraîne, et se met en veille. L'extraction ne lit que le flux temps réel, pas
+de l'acquisition puis assez de spectrogrammes (95 % du nombre de secondes d'historique, soit
+3 420 au premier lancement ; jamais moins de 3 000), entraîne, et se met en veille. L'extraction ne lit que le flux temps réel, pas
 l'historique : comptez environ 40 minutes du premier lancement au modèle prêt
 (mesuré : 4 d'historique, 34 d'attente à 1,7 bulle par seconde, 1 d'entraînement sur RTX 4060 Ti).
 
@@ -60,6 +61,9 @@ Le premier lancement télécharge les poids ImageNet de MobileNetV2 (14 Mo), ava
 données. Sans Internet, le service l'écrit dans les logs et sur le tableau de bord, puis réessaie
 toutes les minutes. Un réseau muet pendant 30 s compte comme une panne.
 Ils restent dans le volume `torch_cache` : recréer le conteneur ne les retélécharge pas.
+
+Pour réentraîner : supprimer `models/bubble_classifier_physique.pth`, puis
+`docker compose --profile training restart training`. Un simple redémarrage garde le modèle.
 
 ## Lancement
 
