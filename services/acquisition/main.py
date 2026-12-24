@@ -12,7 +12,7 @@ import logging
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from initial_population import run as run_init
+from initial_population import historique_interrompu, run as run_init
 from realtime_stream import run as run_stream
 from common.db_connections import get_timescale_connection
 
@@ -66,15 +66,18 @@ if __name__ == "__main__":
     logger.info("🎬 Démarrage Service Acquisition")
     
     # 1. Vérifier si des données existent déjà
-    if check_data_exists():
+    donnees = check_data_exists()
+    reprise = donnees and historique_interrompu()
+    if donnees and not reprise:
         logger.info("✅ Données existantes détectées dans TimescaleDB.")
         logger.info("🔄 Skip de la génération historique. Passage direct au flux temps réel.")
         set_skip_mode_progress()
     else:
-        # Phase Historique seulement si DB vide
-        logger.info("📦 Aucune donnée détectée. Lancement de la génération historique...")
+        # Phase Historique : base vide, ou historique arrêté en route
+        logger.info("📦 Historique incomplet : reprise." if reprise
+                    else "📦 Aucune donnée détectée. Lancement de la génération historique...")
         try:
-            run_init()
+            run_init(reprise)
         except Exception as e:
             logger.error(f"❌ Erreur Initiale: {e}")
             exit(1)

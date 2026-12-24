@@ -115,21 +115,45 @@ def clean_environment(conn):
     except Exception as e:
         logger.warning(f"Erreur trunk DB: {e}")
 
-def run():
+def historique_interrompu() -> bool:
+    """Vrai si la dernière génération s'est arrêtée avant la fin (base coupée, service tué)."""
+    try:
+        with open(ACQ_FILE) as f:
+            return json.load(f).get("status") in ("starting", "generating")
+    except (OSError, ValueError):
+        return False
+
+
+def inserer(conn, buffer):
+    # insert_batch signale un échec sans lever : sans ce contrôle, l'historique aurait des trous
+    if not insert_batch(conn, buffer):
+        raise RuntimeError("insertion de l'historique refusée par la base")
+
+
+def run(reprise: bool = False):
+    """Génère la dernière heure ; avec `reprise`, seulement ce qui manque après la dernière mesure en base."""
     conn = get_timescale_connection()
     
     # IMPORTANT: Réinitialiser les fichiers de progression AVANT tout
     # Cela garantit que le Dashboard affiche l'état correct (génération en cours)
     reset_all_progress_files()
     
-    # Nettoyage optionnel (désactivé par défaut)
-    clean_environment(conn)
+    # Nettoyage optionnel (désactivé par défaut) ; jamais pendant une reprise
+    if not reprise:
+        clean_environment(conn)
     
     logger.info("🚀 Démarrage Génération Historique (1h)...")
     SIMULATION_HOURS = 1
-    total_iterations = int(SIMULATION_HOURS * 3600 / CHUNK_DURATION)
-    
-    virtual_clock = datetime.now(timezone.utc) - timedelta(hours=SIMULATION_HOURS)
+    maintenant = datetime.now(timezone.utc)
+    virtual_clock = maintenant - timedelta(hours=SIMULATION_HOURS)
+    if reprise:
+        with conn.cursor() as cur:
+            cur.execute("SELECT max(time) FROM audio_data;")
+            derniere = cur.fetchone()[0]
+        if derniere and derniere > virtual_clock:
+            virtual_clock = derniere + timedelta(seconds=DECIMATE_FACTOR / SAMPLE_RATE)
+            logger.info(f"↩️ Reprise de l'historique après {derniere}")
+    total_iterations = max(0, int((maintenant - virtual_clock).total_seconds() / CHUNK_DURATION))
     
     level_idx = 0
     buffer = []
@@ -164,7 +188,7 @@ def run():
                 buffer.append((ts, float(val), int(stored_label)))
             
             if len(buffer) >= BATCH:
-                insert_batch(conn, buffer)
+                inserer(conn, buffer)
                 buffer = []
                 write_progress(current_iter, total_iterations, "generating")
                 logger.info(f"📊 {current_iter}/{total_iterations} chunks")
@@ -174,7 +198,7 @@ def run():
             current_iter += 1
             
         # Final
-        if buffer: insert_batch(conn, buffer)
+        if buffer: inserer(conn, buffer)
         write_progress(total_iterations, total_iterations, "completed")
         logger.info("✅ Historique terminé.")
         

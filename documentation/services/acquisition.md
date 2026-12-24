@@ -6,6 +6,8 @@ Point d'entrée du pipeline. Le service simule les signaux acoustiques d'une tuy
 industrielle pour **5 niveaux de bouchage** (0/20/40/60/80 %) et alimente TimescaleDB.
 Il fonctionne en deux temps : une **population initiale** (turbo) qui remplit l'historique,
 puis un **flux temps réel** synchronisé sur l'horloge.
+Si la base coupe pendant l'historique, le service s'arrête ; au redémarrage il reprend après la
+dernière mesure enregistrée.
 
 ## Structure du service
 
