@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from common.config import MinIOConfig
 from common.db_connections import get_mongo_collection, get_minio_client
+from common.reference import frequence_bulle
 from utils import create_spectrogram_image, upload_to_minio, compute_fft_for_storage
 
 logging.basicConfig(
@@ -86,7 +87,8 @@ def main():
                                 "s3_url": f"http://{MinIOConfig.ENDPOINT}/{MinIOConfig.BUCKET}/{object_name}",
                                 "processed_at": datetime.now(timezone.utc),
                                 "spectro_stats": {"min_db": float(db_min), "max_db": float(db_max)},
-                                "fft_data": fft_data
+                                "fft_data": fft_data,
+                                "frequence": frequence_bulle(raw_audio, fs)
                             }
                         }
                     )
