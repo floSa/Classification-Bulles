@@ -24,8 +24,8 @@ Les valeurs (images, ports) sont lues dans [docker-compose.yml](../docker-compos
 |---|---|---|---|---|
 | `timescale_db` | `timescale/timescaledb:latest-pg14` | `5432` | `5433` | Séries temporelles (audio brut décimé) |
 | `mongo_db` | `mongo:latest` | `27017` | `27018` | Feature store (événements + prédictions) |
-| `minio-db` | `minio/minio:latest` | `9000` / `9001` | `9000` / `9001` | Data lake objet (spectrogrammes PNG) |
-| `minio_init` | `minio/mc` | — | — | Crée et rend public le bucket `spectrograms`, puis s'arrête |
+| `minio-db` | `pgsty/silo:RELEASE.2026-08-06T00-00-00Z` | `9000` / `9001` | `9000` / `9001` | Data lake objet (spectrogrammes PNG) |
+| `minio_init` | `pgsty/silo:RELEASE.2026-08-06T00-00-00Z` | — | — | Crée et rend public le bucket `spectrograms`, puis s'arrête |
 | `acquisition` | `services/acquisition/Dockerfile` (python:3.10-slim) | — | — | Génère les signaux et alimente TimescaleDB |
 | `extraction` | `services/extraction/Dockerfile` (python:3.10-slim) | — | — | Détecte les bursts et écrit les événements dans MongoDB |
 | `transformation` | `services/transformation/Dockerfile` (python:3.10-slim) | — | — | Audio → spectrogramme PNG 224×224 → MinIO |

@@ -184,8 +184,8 @@ services). Une licence non vérifiée avec certitude est marquée « à confirme
 | TimescaleDB (`timescale/timescaledb:latest-pg14`) | Base séries temporelles (audio brut) | Apache 2.0 (core) / Timescale License – TSL (fonctions community) |
 | PostgreSQL 14 (base de TimescaleDB) | Moteur SQL sous-jacent | PostgreSQL License (BSD-like) |
 | MongoDB (`mongo:latest`) | Feature store (métadonnées + prédictions) | SSPL v1 (Server Side Public License) |
-| MinIO (`minio/minio:latest`) | Data lake objet (spectrogrammes) | GNU AGPL v3 |
-| MinIO Client `mc` (`minio/mc`) | Init des buckets | GNU AGPL v3 |
+| Silo, suite de MinIO (`pgsty/silo:RELEASE.2026-08-06T00-00-00Z`) | Data lake objet (spectrogrammes) | GNU AGPL v3 |
+| MinIO Client `mc` (`pgsty/silo:RELEASE.2026-08-06T00-00-00Z`) | Init des buckets | GNU AGPL v3 |
 
 ### Bibliothèques Python majeures
 

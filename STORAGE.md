@@ -79,7 +79,7 @@ SELECT add_retention_policy('audio_data', INTERVAL '24 hours');
 
 | Aspect | Détail |
 |--------|--------|
-| **Image Docker** | `minio/minio:latest` |
+| **Image Docker** | `pgsty/silo:RELEASE.2026-08-06T00-00-00Z` |
 | **Port API** | 9000 |
 | **Port Console** | 9001 |
 | **Bucket** | `spectrograms` |
