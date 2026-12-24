@@ -25,6 +25,10 @@ recharge le modèle à chaud quand Training en produit un nouveau. Service **GPU
 `/predict/{bubble_id}` lit puis **écrit** la prédiction dans MongoDB : le dashboard consomme
 ce cache et n'appelle l'API que pour les bulles non encore prédites.
 
+La réponse contient la classe, mais aussi `rate`, le taux moyen selon les probabilités, et
+`recording_rate`, ce taux moyenné sur les `recording_bubbles` bulles déjà prédites du même
+enregistrement.
+
 ## Rechargement à chaud
 
 Un watcher surveille le `mtime` de `models/bubble_classifier.pth` (intervalle

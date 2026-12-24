@@ -66,6 +66,9 @@ class PredictionResponse(BaseModel):
     predicted_label: str
     confidence: float
     timestamp: str
+    rate: float | None = None              # taux moyen selon les probabilités (%)
+    recording_rate: float | None = None    # même taux, moyenné sur les bulles de l'enregistrement
+    recording_bubbles: int = 0             # nombre de bulles dans cette moyenne
 
 
 # =============================================================================
@@ -196,13 +199,15 @@ async def predict_single(bubble_id: str):
                 predicted_label=f"{INDEX_TO_LABEL[cached['class']]}%",
                 confidence=float(cached["confidence"]),
                 timestamp=(cached.get("predicted_at") or datetime.now(timezone.utc)).isoformat(),
+                **{k: cached[k] for k in ("rate", "recording_rate", "recording_bubbles") if k in cached},
             )
 
         s3_key = doc.get("s3_key")
         if not s3_key:
             raise HTTPException(status_code=400, detail="Spectrogramme non disponible")
 
-        predicted_class, confidence = await asyncio.to_thread(predict_from_s3, s3_key)
+        predicted_class, confidence, rate = await asyncio.to_thread(predict_from_s3, s3_key)
+        taux = {"rate": rate, **recording_estimate(doc.get("recording"), rate)}
 
         now = datetime.now(timezone.utc)
         # Persist en cache pour les prochains appels
@@ -214,6 +219,7 @@ async def predict_single(bubble_id: str):
                     "label": INDEX_TO_LABEL[predicted_class],
                     "confidence": float(confidence),
                     "predicted_at": now,
+                    **taux,
                 }}},
             )
         except Exception as e:
@@ -225,6 +231,7 @@ async def predict_single(bubble_id: str):
             predicted_label=f"{INDEX_TO_LABEL[predicted_class]}%",
             confidence=float(confidence),
             timestamp=now.isoformat(),
+            **taux,
         )
 
     except HTTPException:
@@ -238,8 +245,20 @@ async def predict_single(bubble_id: str):
 # INFÉRENCE
 # =============================================================================
 
-def predict_from_s3(s3_key: str) -> tuple[int, float]:
-    """Charge un spectrogramme depuis MinIO et effectue la prédiction."""
+def recording_estimate(recording, rate: float) -> dict:
+    """Moyenne de ce taux et de ceux des bulles déjà prédites du même enregistrement."""
+    if recording is None:  # bulle d'avant la colonne `recording`
+        return {}
+    autres = next(mongo_col.aggregate([
+        {"$match": {"recording": recording, "prediction.rate": {"$exists": True}}},
+        {"$group": {"_id": None, "somme": {"$sum": "$prediction.rate"}, "n": {"$sum": 1}}},
+    ]), {"somme": 0.0, "n": 0})
+    n = autres["n"] + 1
+    return {"recording_rate": (autres["somme"] + rate) / n, "recording_bubbles": n}
+
+
+def predict_from_s3(s3_key: str) -> tuple[int, float, float]:
+    """Charge un spectrogramme depuis MinIO ; renvoie (classe, confiance, taux moyen en %)."""
     response = minio_client.get_object(MinIOConfig.BUCKET, s3_key)
     img_data = response.read()
     response.close()
@@ -254,7 +273,8 @@ def predict_from_s3(s3_key: str) -> tuple[int, float]:
         probabilities = torch.softmax(outputs, dim=1)
         confidence, predicted = torch.max(probabilities, 1)
 
-    return predicted.item(), confidence.item()
+    rate = sum(p * INDEX_TO_LABEL[i] for i, p in enumerate(probabilities[0].tolist()))
+    return predicted.item(), confidence.item(), rate
 
 
 if __name__ == "__main__":

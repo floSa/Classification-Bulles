@@ -253,14 +253,14 @@ def render_realtime_mode():
     label = bubble.get("label", "?")
 
     st.markdown("---")
-    col_p1, col_p2 = st.columns(2)
+    col_p1, col_p2, col_p3 = st.columns(3)
 
     with col_p1:
         st.metric("Label Réel (Taux de bouchage)", f"{label}%")
 
     with col_p2:
         # 1) Prédiction déjà en cache Mongo -> on l'affiche sans appeler l'API.
-        mongo_pred = bubble.get("prediction")
+        mongo_pred, prediction = bubble.get("prediction"), None
         if mongo_pred and "label" in mongo_pred:
             st.metric(
                 "Prédiction",
@@ -281,6 +281,17 @@ def render_realtime_mode():
                 st.metric("Prédiction", "⏳ En attente")
         else:
             st.metric("Prédiction", "⏳ En attente")
+
+    with col_p3:
+        # Une bulle seule trompe souvent : moyenne des bulles déjà vues de cet enregistrement
+        moyenne = mongo_pred or prediction or {}
+        if moyenne.get("recording_rate") is not None:
+            st.metric(
+                "Taux estimé sur l'enregistrement",
+                f"{moyenne['recording_rate']:.0f}%",
+                delta=f"{moyenne['recording_bubbles']} bulle(s)",
+                delta_color="off",
+            )
     
     # Timestamp et ID
     ts = bubble.get("timestamp")
