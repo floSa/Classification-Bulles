@@ -28,19 +28,15 @@ def check_data_exists() -> bool:
     """
     Vérifie si TimescaleDB contient déjà des données.
     
-    Returns:
-        True si des données existent, False sinon
+    Base injoignable : l'erreur remonte et Docker relance le service. La prendre pour
+    une base vide regénérerait une heure par-dessus les données existantes.
     """
-    try:
-        conn = get_timescale_connection(max_retries=5, retry_delay=2.0)
-        with conn.cursor() as cur:
-            cur.execute("SELECT EXISTS (SELECT 1 FROM audio_data);")
-            exists = cur.fetchone()[0]
-        conn.close()
-        return exists
-    except Exception as e:
-        logger.warning(f"⚠️ Erreur vérification DB: {e}")
-        return False
+    conn = get_timescale_connection(max_retries=5, retry_delay=2.0)
+    with conn.cursor() as cur:
+        cur.execute("SELECT EXISTS (SELECT 1 FROM audio_data);")
+        exists = cur.fetchone()[0]
+    conn.close()
+    return exists
 
 
 def set_skip_mode_progress():
