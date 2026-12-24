@@ -159,7 +159,7 @@ Référence prise à 20 % de bouchage au lieu de 0, mêmes conduites de test, é
 | Propre | 75,7 % | 99,4 % | 7,1 points |
 | Déjà bouchée à 20 % | 62,6 % | 92,8 % | 10,3 points |
 
-L'erreur va toujours dans le même sens : le bouchage est **sous-estimé** de 9 points en moyenne
+En moyenne, le bouchage est alors **sous-estimé** de 9 points
 (mesuré hors conteneurs, 398 conduites). L'application ne peut pas s'en apercevoir. Une telle
 référence reste pourtant plus utile que pas de référence.
 
