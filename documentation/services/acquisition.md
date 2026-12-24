@@ -20,32 +20,33 @@ dernière mesure enregistrée.
 | `requirements.txt` | `psycopg2-binary`, `pymongo`, `minio`, `numpy`, `python-dotenv` |
 
 Imports partagés : `common.config` (`SAMPLE_RATE`, `DECIMATE_FACTOR`, `CHUNK_DURATION`,
-`CLOGGING_LEVELS`, `BUBBLE_PARAMS`, `LABEL_NOISE_RATE`), `common.signal_processing`
-(`generate_signal`, `insert_batch`), `common.db_connections`.
+`CLOGGING_LEVELS`, `RECORDING_DURATION`, `LABEL_NOISE_RATE`), `common.signal_processing`
+(`enregistrement`, `lignes_audio`, `insert_batch`), `common.db_connections`.
 
 ## Modèle de signal
 
-Chaque classe est une **distribution gaussienne** (et non un point fixe) sur la fréquence
-fondamentale, l'intervalle inter-bulles, la décroissance, le nombre d'harmoniques,
-l'amplitude et le bruit de fond rose. Les distributions de classes adjacentes se
-**chevauchent** volontairement. Valeurs réelles dans
-[services/common/config.py](../../services/common/config.py) (`BUBBLE_PARAMS`) — par
-exemple `freq_mean` de **850 Hz** (classe 0) à **1110 Hz** (classe 80).
+Un **enregistrement** dure 20 s (`RECORDING_DURATION`) : un seul niveau de bouchage et une seule
+installation. Les niveaux se suivent à tour de rôle, dans l'historique comme en temps réel.
+Le simulateur est choisi par `SIMULATEUR` :
+
+- `physique` (défaut) : une sortie de gaz qui se bouche, voir [simulation.md](../simulation.md) ;
+- `ancien` : des gaussiennes par niveau (`BUBBLE_PARAMS`). Son bruit de fond dépend du niveau.
 
 - Échantillonnage natif : **44 100 Hz**, décimation **x11** → ~**4009 Hz** stocké.
 - Bruit de label optionnel : `LABEL_NOISE_RATE` (défaut `0.0`) stocke volontairement un
-  mauvais label sur une fraction des chunks.
+  mauvais label sur une fraction des enregistrements.
 
 ## Flux de données
 
-- **Entrée** : `BUBBLE_PARAMS` et constantes de `common.config`.
-- **Sortie** : table `audio_data` de TimescaleDB — colonnes `(time, amplitude, label)`.
+- **Entrée** : constantes de `common.config`.
+- **Sortie** : table `audio_data` de TimescaleDB — colonnes `(time, amplitude, label, recording)`.
 
 ## Variables d'environnement
 
 | Variable | Rôle | Défaut |
 |---|---|---|
-| `LABEL_NOISE_RATE` | Fraction de chunks au label volontairement faux | `0.0` |
+| `SIMULATEUR` | `physique` ou `ancien` | `physique` |
+| `LABEL_NOISE_RATE` | Fraction d'enregistrements au label volontairement faux | `0.0` |
 | `FORCE_CLEAN` | Si `true`, purge `audio_data` et supprime le modèle, mais seulement si `audio_data` est vide au démarrage : sans effet sur une base déjà remplie | `false` |
 | `TIMESCALE_HOST` / `TIMESCALE_PORT` / `TIMESCALE_USER` / `TIMESCALE_PASSWORD` / `TIMESCALE_DB` | Connexion TimescaleDB | voir `.env.example` |
 

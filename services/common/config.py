@@ -91,7 +91,7 @@ if SIMULATEUR not in ("physique", "ancien"):
 # Labels disponibles (niveaux de bouchage en %)
 CLOGGING_LEVELS = [0, 20, 40, 60, 80]
 
-# Taux de bruit de label (0..1) : fraction de chunks dont le label stocké
+# Taux de bruit de label (0..1) : fraction d'enregistrements dont le label stocké
 # diffère de la classe réelle utilisée pour la génération. Utile pour stresser
 # le modèle et éviter une val_acc artificielle à 100%.
 LABEL_NOISE_RATE = float(os.getenv("LABEL_NOISE_RATE", "0.0"))

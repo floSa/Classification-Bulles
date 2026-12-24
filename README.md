@@ -62,6 +62,7 @@ flowchart LR
 | Document | Contenu |
 |---|---|
 | [architecture.md](documentation/architecture.md) | Services, flux, décisions, réseaux et volumes |
+| [simulation.md](documentation/simulation.md) | Modèle physique des bulles, sources, hypothèses, résultats |
 | [SECURITY.md](documentation/SECURITY.md) | Secrets, isolation réseau, dépendances, risques |
 | [STORAGE.md](STORAGE.md) | Stockage polyglotte (TimescaleDB, MongoDB, MinIO) |
 | [services/](documentation/services/) | Une fiche par service applicatif |
@@ -103,7 +104,8 @@ Variables lues dans [.env.example](.env.example). Les identifiants des stores
 
 | Variable | Défaut | Effet |
 |---|---|---|
-| `LABEL_NOISE_RATE` | `0.0` | Probabilité par chunk de stocker un mauvais label (capteur imparfait). 0.03–0.05 = réaliste. |
+| `SIMULATEUR` | `physique` | `physique` ou `ancien`. En changer impose de vider les bases et de réentraîner. |
+| `LABEL_NOISE_RATE` | `0.0` | Probabilité par enregistrement de stocker un mauvais label (capteur imparfait). 0.03–0.05 = réaliste. |
 | `FORCE_CLEAN` | `false` | Si `true`, purge `audio_data` et supprime le modèle, mais seulement si `audio_data` est vide au démarrage : sans effet sur une base déjà remplie. |
 
 ## API / Endpoints
@@ -147,19 +149,15 @@ classification_bubbles/
     └── app/                  # dashboard Streamlit
 ```
 
-## Modèle physique de simulation
+## Simulation
 
-Les 5 classes (0/20/40/60/80 % de bouchage) ne sont **pas** des points fixes : chaque
-classe est une **distribution stochastique** sur plusieurs paramètres (fréquence
-fondamentale, intervalle inter-bulles, taux de décroissance, nombre d'harmoniques,
-amplitude, bruit de fond rose). Les distributions de classes adjacentes se **chevauchent**
-délibérément.
+L'audio est simulé : du gaz sort bulle par bulle d'un orifice qui se bouche. Le bouchage change la
+taille des bulles et le débit ; la fréquence, le volume et la cadence en découlent. Le bruit de
+fond, le gain du capteur, la conduite, la pression et la température sont tirés au hasard à chaque
+enregistrement de 20 s, sans lien avec le bouchage.
 
-Conséquence : aucune feature scalaire ne sépare les classes seule. Le modèle doit apprendre
-une représentation conjointe sur le spectrogramme. Voir
-[services/common/config.py](services/common/config.py) (`BUBBLE_PARAMS`) et
-[services/common/signal_processing.py](services/common/signal_processing.py). Pour rendre le
-problème plus réaliste, activer `LABEL_NOISE_RATE=0.03` dans le `.env`.
+Formules, sources, hypothèses et résultats : [documentation/simulation.md](documentation/simulation.md).
+Le premier simulateur reste disponible avec `SIMULATEUR=ancien`.
 
 ## Détails techniques
 
