@@ -39,7 +39,7 @@ enregistrement.
 |---|---|
 | `pipe` | Identifiant de la conduite |
 | `pipe_rate` | Taux de bouchage estimé pour l'enregistrement |
-| `margin` | Erreur moyenne, en points, sur des conduites jamais apprises |
+| `margin` | Erreur moyenne, en points, sur des conduites simulées jamais apprises et des enregistrements entiers |
 | `method` | `ecart` : comparé à la conduite propre. `sans_reference` : réseau d'images seul. `reference` : écoute de référence, rien à estimer |
 | `note` | La même chose en clair |
 

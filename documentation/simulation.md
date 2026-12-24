@@ -94,7 +94,8 @@ Le volume garde un léger lien avec le bouchage, voulu : une petite bulle sonne 
 
 ### La vraie chaîne
 
-Conteneurs, GPU, 3 graines, poids préentraînés. 540 enregistrements (3 h) pour apprendre, 180 (1 h)
+Sans référence, une conduite différente à chaque enregistrement. Conteneurs, GPU, 3 graines, poids
+préentraînés. 540 enregistrements (3 h) pour apprendre, 180 (1 h)
 pour le test.
 
 | Simulateur | Décision | Exact, par graine | Moyenne | À un niveau près | Erreur moyenne |
@@ -115,18 +116,65 @@ du temps.
 - **Un premier lancement** apprend sur environ 84 enregistrements : 32,7 % par bulle en moyenne, et de 27 à 36 % selon la
   graine. Laisser tourner plus longtemps avant de réentraîner est utile.
 
-### Ce qui ferait vraiment progresser
+## Comparer à la conduite propre
 
-Une fréquence ne veut rien dire sans connaître l'orifice. Avec **un enregistrement de la même
-conduite propre** comme référence (petit classifieur, 750 cas) :
+Une fréquence ne veut rien dire sans connaître l'orifice. Chaque conduite est donc d'abord écoutée
+**propre** : c'est sa référence. Les écoutes suivantes sont comparées à elle.
 
-| Entrée | Exact | À un niveau près |
-|---|---|---|
-| Sans référence | 44,8 % | 85,1 % |
-| Écart à la référence ; eau, température, débit, gain et bruit ont changé depuis | **68,4 %** | 97,3 % |
-| Écart à la référence ; rien n'a changé | 90,8 % | 100 % |
+- **Ce qui reste le même** dans une conduite : l'orifice, la profondeur, la forme du dépôt, la
+  régularité des bulles, les résonances.
+- **Ce qui change à chaque écoute** : la tension de surface (eau et température), le débit, le gain et
+  le bruit, tirés dans les mêmes plages que plus haut.
 
-Ce n'est pas encore dans le projet.
+L'estimation est un seul nombre : le rapport entre la fréquence médiane de l'écoute et celle de la
+référence. Ajouter la cadence et la durée des bulles ne change rien (71,0 % exact avec la
+fréquence seule, 71,5 % avec la cadence, 70,2 % avec la durée, à 1 point près).
+
+### Résultats
+
+Conteneurs, 180 conduites : 135 pour apprendre, **45 jamais entendues** pour le test, soit 225
+enregistrements. Trois tirages différents des 45 conduites. Score par enregistrement :
+
+| Méthode | Exact, par graine | Moyenne | À un niveau près | Erreur moyenne |
+|---|---|---|---|---|
+| Sans référence, réseau d'images | 38,2 / 43,6 / 40,9 | 40,9 % | 76,4 % | 15,9 points |
+| Sans référence, fréquence seule | 43,6 / 45,8 / 41,8 | 43,7 % | 82,9 % | 14,8 points |
+| Avec référence, réseau recevant les deux images | 48,0 / 59,1 / 52,9 | 53,3 % | 92,4 % | 11,6 points |
+| **Avec référence, écart de fréquence** (retenu) | 74,2 / 72,0 / 70,7 | **72,3 %** | **99,6 %** | **7,3 points** |
+
+- **La méthode la plus simple est aussi la meilleure**, bien au-delà de l'écart entre graines. Le
+  réseau à deux images n'a donc pas été mis dans le projet. Il a été essayé avec les réglages du
+  service, sans en chercher d'autres.
+- **Le réseau d'images n'apporte rien ici**, même sans référence : la fréquence seule fait au moins
+  aussi bien. L'application ne s'en sert plus que lorsqu'il n'y a pas de référence.
+- **Un premier lancement** n'a entendu que 14 conduites : son erreur moyenne mesurée est de 9,7 points avec
+  référence et 18,8 sans.
+
+### Si la conduite était déjà bouchée
+
+Référence prise à 20 % de bouchage au lieu de 0, mêmes conduites de test, écoutes à 0, 40, 60 et 80 % :
+
+| Référence | Exact | À un niveau près | Erreur moyenne |
+|---|---|---|---|
+| Propre | 75,7 % | 99,4 % | 7,1 points |
+| Déjà bouchée à 20 % | 62,6 % | 92,8 % | 10,3 points |
+
+L'erreur va toujours dans le même sens : le bouchage est **sous-estimé** de 9 points en moyenne
+(mesuré hors conteneurs, 398 conduites). L'application ne peut pas s'en apercevoir. Une telle
+référence reste pourtant plus utile que pas de référence.
+
+### Plusieurs références
+
+Hors conteneurs, 400 conduites : 70,8 % exact avec une référence, 75,0 % avec deux, 75,8 % avec trois.
+Le code accepte plusieurs références et prend leur moyenne ; le simulateur n'en produit qu'une.
+
+### Ce qui reste une hypothèse
+
+- Une vraie conduite garde son orifice et sa profondeur entre deux écoutes. Si le niveau d'eau change,
+  la fréquence change aussi, sans bouchage.
+- Les écarts de gain, de débit et de bruit entre deux écoutes sont des choix, pas des mesures.
+- La marge d'erreur affichée vient de conduites simulées. Sans référence, elle est trop optimiste
+  d'environ 2 points : ces conduites ont aussi servi à choisir la meilleure époque du réseau.
 
 ## Jeux de vraies données
 

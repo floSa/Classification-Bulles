@@ -69,8 +69,10 @@ bornées dans les `requirements.txt`.
    (`nperseg=256`, `noverlap=128`), le convertit en PNG 224×224 (LANCZOS), l'envoie sur
    MinIO (bucket `spectrograms`) et repasse le document à `processed=true`.
 4. **Training** (profil `training`) charge les images depuis MinIO, entraîne MobileNetV2 et
-   écrit `models/bubble_classifier_physique.pth`.
-5. **Inference** charge le modèle et répond à `/predict/{bubble_id}` ; la `prediction` est
+   écrit `models/bubble_classifier_physique.pth`. Il apprend aussi l'écart de fréquence entre une
+   conduite bouchée et la même conduite propre (fichier `.json` à côté).
+5. **Inference** charge le modèle et répond à `/predict/{bubble_id}`, avec une estimation par
+   conduite et sa marge d'erreur ; la `prediction` est
    écrite dans le document pour ne pas être recalculée.
 6. **Dashboard** lit MongoDB (événements + prédictions) et MinIO
    (spectrogrammes) pour la visualisation.
@@ -137,15 +139,17 @@ fonctions de connexion avec retry.
   plus pour un pipeline mono-instance. *Limite* : latence liée à l'intervalle de polling,
   pas de garantie de livraison exactly-once.
 - **Décimation x11 à l'acquisition** : ~4009 Hz stocké **plutôt que** 44 100 Hz, **parce
-  que** Nyquist à 2000 Hz couvre les bulles (≤ 1200 Hz) et divise le volume par 11.
+  que** Nyquist à 2000 Hz couvre presque toutes les bulles simulées et divise le volume par 11.
   *Limite* : perte des composantes hautes fréquences (non pertinentes ici).
 - **MobileNetV2 pré-entraîné** : transfer learning **plutôt qu'**un CNN entraîné de zéro,
   **parce que** le jeu est petit et la convergence plus rapide. *Limite* : biais des poids
   ImageNet sur des spectrogrammes, hors distribution naturelle.
-- **Signal stochastique chevauchant** : distributions gaussiennes par classe **plutôt que**
-  des points fixes, **parce qu'**un signal trivialement séparable faisait converger le CNN à
-  ~100 % sans rien apprendre (voir [audit.md](../audit.md)). *Limite* : plus de réalisme au
-  prix d'une précision de validation plus basse.
+- **Simulation par la physique** : le son découle de la taille des bulles **plutôt que** de
+  réglages par niveau, **parce que** ces réglages trahissaient la réponse (voir
+  [simulation.md](simulation.md)). *Limite* : la scène simulée est une hypothèse, et le score baisse.
+- **Référence propre par conduite** : un écart de fréquence **plutôt qu'**un réseau qui compare deux
+  images, **parce que** la fréquence dépend d'abord de la conduite. *Limite* : une référence prise
+  sur une conduite déjà bouchée fait sous-estimer le bouchage.
 - **GPU réservé à Training et Inference** : réservation `nvidia` **plutôt que** CPU,
   **parce que** l'entraînement et l'inférence CNN en profitent ; les autres services restent
   en `python:3.12-slim`. *Limite* : nécessite les drivers NVIDIA (WSL) côté hôte.
